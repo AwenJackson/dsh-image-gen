@@ -1,0 +1,5 @@
+# dsh-image-gen bundle patch
+# 本文件由 DSH 在启动时按 `dsh.profile.bundles` 加载，把插件挂进 cordis 树。
+- insert:
+    - id: dsh-image-gen
+      name: dsh-image-gen

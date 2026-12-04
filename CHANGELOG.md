@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to `dsh-image-gen` are documented here.
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-05
+
+First published version.
+
+### Added
+- `generate_image` tool calling any OpenAI Images compatible endpoint (`POST {baseURL}/images/generations`), with `prompt`, `size`, `model`, `path`, and `keepWatermark` parameters.
+- Per-session on/off pill under the composer; `tools.guard` rejects calls while the session switch is off.
+- Settings page with provider presets (ModelGo, Volcengine Ark Seedream, OpenAI, custom), base URL, model, credential variable name, optional inline key, default size, per-image price, watermark removal, and display mode.
+- Connection test that calls `GET {baseURL}/models` without generating an image.
+- Inline rendering of the generated image in the reply, with original resolution and aspect ratio preserved.
+- Image files written to `<workspace>/dsh-images/` by default, or to any path the model supplies.
+- Per-image usage log (`usage.jsonl`) plus running totals per session, backed by a built-in price table for Seedream and gpt-image models and a per-image fallback price for everything else.
+- `displayMode` setting (`both` / `conversation` / `thinking` / `none`) controlling where the image is shown.
+- Client-side tool card that shows the spawned process output while generating and the image once the call settles.
+- Offline test suite: settings rendering, tool output shape, tool card states, and display mode handling.
+- English and Chinese READMEs.

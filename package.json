@@ -1,0 +1,63 @@
+{
+  "name": "dsh-image-gen",
+  "version": "0.1.0",
+  "description": "生图插件：在输入框加「生图」开关，开启后模型可按你的话直接出图；设置页配置 OpenAI Images 兼容生图 API（默认 ModelGo / 火山 Seedream，也支持 OpenAI 或自填 baseURL）。",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale",
+    "README.md",
+    "README.zh.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "scripts": {
+    "check": "node --check index.js && node --check client.js",
+    "test": "node test/settings.test.mjs && node test/tool-output.test.mjs && node test/tool-card.test.mjs && node test/display-mode.test.mjs"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "image-generation",
+    "openai-images",
+    "seedream",
+    "text-to-image"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AwenJackson/dsh-image-gen.git"
+  },
+  "homepage": "https://github.com/AwenJackson/dsh-image-gen#readme",
+  "bugs": {
+    "url": "https://github.com/AwenJackson/dsh-image-gen/issues"
+  },
+  "author": "AwenJackson",
+  "os": [
+    "win32",
+    "darwin",
+    "linux"
+  ],
+  "license": "MIT"
+}
