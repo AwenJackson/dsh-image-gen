@@ -20,4 +20,4 @@ First published version.
 - `displayMode` setting (`both` / `conversation` / `thinking` / `none`) controlling where the image is shown.
 - Client-side tool card that shows the spawned process output while generating and the image once the call settles.
 - Offline test suite: settings rendering, tool output shape, tool card states, and display mode handling.
-- English and Chinese READMEs.
+- One bilingual README, Chinese first with an English section below.
