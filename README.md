@@ -22,7 +22,7 @@
 
 ### 环境要求
 
-- DeepSeek Harness `>= 0.2.2-rc.5 < 0.3.0`（`engines.dsh`），Node.js `>= 20`。
+- DeepSeek Harness `>=0.2.2-0 <0.3.0-0 || >=0.3.0-0 <0.4.0-0`（`engines.dsh`），Node.js `>= 20`。
 - 一个 OpenAI Images 兼容的接口和一个可用的 Key。
 - 没有构建步骤、没有额外运行时依赖——`index.js` / `client.js` 就是发布形态。
 
@@ -195,7 +195,7 @@ The plugin talks to any **OpenAI Images compatible** endpoint (`POST {baseURL}/i
 
 ### Requirements
 
-- DeepSeek Harness `>= 0.2.2-rc.5 < 0.3.0` (`engines.dsh`) and Node.js `>= 20`.
+- DeepSeek Harness `>=0.2.2-0 <0.3.0-0 || >=0.3.0-0 <0.4.0-0` (`engines.dsh`) and Node.js `>= 20`.
 - An OpenAI Images compatible endpoint and a working key.
 - No build step and no runtime dependencies — `index.js` and `client.js` are the shipped form.
 

@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-14
+
+### Fixed
+- Declared support for DeepSeek Harness `0.3.0-rc.1`: `engines.dsh` now accepts `>=0.2.2-0 <0.3.0-0 || >=0.3.0-0 <0.4.0-0` (it previously stopped at `< 0.3.0`, which blocked the plugin on 0.3.0), and `dsh.compatibility` is declared.
+- `dsh.client.inject` now lists the client packages that exist in 0.3.0 (`dsh-client-connection`, `dsh-client-locale`, `dsh-client-ui-renderer`, `dsh-cordis-client-runner`) instead of the retired `@deepseek-ai/dsh-client-runtime`, and sets `immediately: true`.
+- README compatibility line updated to the new range.
+
 ## [0.1.0] - 2026-12-05
 
 First published version.

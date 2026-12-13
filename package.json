@@ -1,6 +1,6 @@
 {
   "name": "dsh-image-gen",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "生图插件：在输入框加「生图」开关，开启后模型可按你的话直接出图；设置页配置 OpenAI Images 兼容生图 API（默认 ModelGo / 火山 Seedream，也支持 OpenAI 或自填 baseURL）。",
   "type": "module",
   "main": "./index.js",
@@ -25,13 +25,23 @@
     "client": {
       "platform": "web",
       "inject": [
-        "@deepseek-ai/dsh-client-runtime"
-      ]
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-cordis-client-runner"
+      ],
+      "immediately": true
+    },
+    "compatibility": {
+      "dsh": ">=0.2.2-0 <0.3.0-0 || >=0.3.0-0 <0.4.0-0",
+      "dshReleases": {
+        "0.3.0-rc.1": "compatible"
+      }
     }
   },
   "engines": {
     "node": ">=20",
-    "dsh": ">=0.2.2-rc.5 <0.3.0"
+    "dsh": ">=0.2.2-0 <0.3.0-0 || >=0.3.0-0 <0.4.0-0"
   },
   "scripts": {
     "check": "node --check index.js && node --check client.js",
