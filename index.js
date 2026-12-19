@@ -2487,7 +2487,20 @@ function registerRoutes(ctx) {
               try {
                 await cancelVideoTask({ baseURL: config.baseURL, apiKey: resolveApiKey(config), taskId: task.providerTaskId })
               } catch (error) {
-                json(response, 200, { ok: false, error: '取消失败：' + String(error?.message || error) })
+                const message = String(error?.message || error)
+                // 有些上游没有实现 DELETE（ModelGo 返回 400 endpoint not supported by provider）：
+                // 记在任务上，工作台不再显示「取消」，也省得每次点都报同一个错。
+                if (error?.status === 400 && /not supported|provider_unsupported/i.test(message)) {
+                  const updated = await taskStore.update(id, { cancelUnsupported: true, lastCheckedAt: Date.now() })
+                  json(response, 200, {
+                    ok: false,
+                    unsupported: true,
+                    task: publicTask(updated),
+                    error: '这个模型的上游不支持取消任务，任务会继续执行，完成后照常计费',
+                  })
+                  return
+                }
+                json(response, 200, { ok: false, error: '取消失败：' + message })
                 return
               }
               const updated = await taskStore.update(id, { status: 'cancelled', error: '已取消', lastCheckedAt: Date.now() })

@@ -82,6 +82,7 @@ const originalFetch = globalThis.fetch
 const providerCalls = []
 let videoPollCount = 0
 let nextVideoTask = { id: 'gw_test_1', status: 'queued' }
+let cancelRejected = false
 let newAssetId = ''
 
 function jsonResponse(status, body) {
@@ -108,7 +109,10 @@ globalThis.fetch = async (input, init) => {
     return jsonResponse(200, { id: nextVideoTask.id, status: nextVideoTask.status })
   }
   if (/\/content_generation\/tasks\/gw_/.test(url)) {
-    if (init?.method === 'DELETE') return jsonResponse(200, { id: 'gw_test_1', status: 'cancelled' })
+    if (init?.method === 'DELETE') {
+      if (cancelRejected) return jsonResponse(400, { error: { code: 'provider_unsupported', message: 'endpoint not supported by provider' } })
+      return jsonResponse(200, { id: 'gw_test_1', status: 'cancelled' })
+    }
     videoPollCount += 1
     if (videoPollCount < 1) return jsonResponse(200, { id: 'gw_test_1', status: 'running' })
     return jsonResponse(200, { id: 'gw_test_1', status: 'succeeded', content: { video_url: 'https://cdn.example.test/v.mp4' } })
@@ -297,6 +301,24 @@ test('POST /generate v2v creates a task; /tasks polls it to succeeded and downlo
 
   const assets = await getJson('/dsh-image-gen/assets')
   assert.ok(assets.body.assets.some((item) => item.kind === 'video' && item.id === task.assetId && item.duration === 5))
+})
+
+test('POST /tasks/cancel cancels upstream; an unsupported DELETE is remembered on the task', async () => {
+  const first = await postJson('/dsh-image-gen/generate', { mode: 't2v', prompt: '取消测试 A' })
+  assert.equal(first.body.ok, true, first.body.error)
+  cancelRejected = true
+  const rejected = await postJson('/dsh-image-gen/tasks/cancel', { id: first.body.task.id })
+  assert.equal(rejected.body.ok, false)
+  assert.equal(rejected.body.unsupported, true)
+  assert.equal(rejected.body.task.cancelUnsupported, true)
+  assert.match(rejected.body.error, /不支持取消/)
+
+  const second = await postJson('/dsh-image-gen/generate', { mode: 't2v', prompt: '取消测试 B' })
+  cancelRejected = false
+  const cancelled = await postJson('/dsh-image-gen/tasks/cancel', { id: second.body.task.id })
+  assert.equal(cancelled.body.ok, true, cancelled.body.error)
+  assert.equal(cancelled.body.task.status, 'cancelled')
+  assert.equal(Boolean(cancelled.body.task.cancelUnsupported), false)
 })
 
 test('mutating routes reject requests that do not come from the DSH window', async () => {

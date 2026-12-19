@@ -1854,6 +1854,7 @@ window.__ModuleLoader__.load({
               reloadTasks();
             } else {
               setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "取消失败" });
+              if (body !== null && body !== undefined && body.unsupported === true) reloadTasks();
             }
           })
           .catch(function () {
@@ -2582,8 +2583,11 @@ window.__ModuleLoader__.load({
             "div",
             { className: "dmg-result-actions" },
             React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { openTaskDetail(lastVideoTask); } }, "查看详情"),
-            isTaskActive(lastVideoTask.status)
+            isTaskActive(lastVideoTask.status) && !lastVideoTask.cancelUnsupported
               ? React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { cancelTask(lastVideoTask); } }, "取消")
+              : null,
+            isTaskActive(lastVideoTask.status) && lastVideoTask.cancelUnsupported
+              ? React.createElement("span", { className: "dmg-muted" }, "该模型不支持取消")
               : null,
           ),
         );
@@ -2738,6 +2742,7 @@ window.__ModuleLoader__.load({
               React.createElement("div", { className: "dmg-section-title" }, "视频任务"),
               tasks.slice(0, 12).map(function (task) {
                 var active = task && isTaskActive(task.status);
+                var canCancel = active && !task.cancelUnsupported;
                 var params = task.params || {};
                 var metaParts = [];
                 if (task.model) metaParts.push(task.model);
@@ -2765,8 +2770,11 @@ window.__ModuleLoader__.load({
                     "div",
                     { className: "dmg-task-actions" },
                     React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { openTaskDetail(task); } }, "查看详情"),
-                    active
+                    canCancel
                       ? React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { cancelTask(task); } }, "取消")
+                      : null,
+                    active && task.cancelUnsupported
+                      ? React.createElement("span", { className: "dmg-muted" }, "该模型不支持取消")
                       : null,
                   ),
                 );

@@ -13,6 +13,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Fixed
 - The asset detail modal clipped the prompt to one line because the flex container shrank it; `.dmg-detail-prompt` / `.dmg-detail-media` no longer shrink.
+- Cancelling a task whose upstream has no DELETE endpoint (ModelGo `400 endpoint not supported by provider`) used to fail with a raw HTTP error every time. The task is now flagged `cancelUnsupported`, the response explains 该模型不支持取消任务…, and the workbench hides 取消 and shows 该模型不支持取消 for it.
 
 ## [0.2.0] - 2026-12-19
 
