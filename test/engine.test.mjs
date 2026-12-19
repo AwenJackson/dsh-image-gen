@@ -191,6 +191,57 @@ test('downloadVideo picks the extension from content-type', async () => {
   assert.equal(result.bytes.length, 3)
 })
 
+test('requestImage reports a readable timeout when the provider never answers', async () => {
+  const fetchImpl = (url, init) =>
+    new Promise((resolve, reject) => {
+      init.signal.addEventListener('abort', () => reject(init.signal.reason), { once: true })
+    })
+  await assert.rejects(requestImage(baseConfig, '超时测试', '1024x1024', 'doubao-seedream-5.5', { fetchImpl, timeoutMs: 20 }), /生图请求超时/)
+})
+
+test('downloadVideo streams through response.body and aborts once maxBytes is exceeded', async () => {
+  let cancelled = false
+  const reader = {
+    async read() {
+      return { done: false, value: new Uint8Array([1, 2, 3, 4, 5]) }
+    },
+    async cancel() {
+      cancelled = true
+    },
+  }
+  const fetchImpl = async () => ({
+    ok: true,
+    headers: { get: (name) => (String(name).toLowerCase() === 'content-type' ? 'video/mp4' : null) },
+    body: { getReader: () => reader },
+  })
+  await assert.rejects(downloadVideo('https://cdn.example/video', { fetchImpl, maxBytes: 4 }), /超过大小上限/)
+  assert.equal(cancelled, true)
+})
+
+test('downloadVideo rejects an oversized content-length before reading the body', async () => {
+  let read = false
+  const fetchImpl = async () => ({
+    ok: true,
+    headers: {
+      get: (name) => {
+        const key = String(name).toLowerCase()
+        if (key === 'content-length') return '999'
+        if (key === 'content-type') return 'video/mp4'
+        return null
+      },
+    },
+    body: {
+      async cancel() {},
+      getReader() {
+        read = true
+        return { async read() { return { done: true } } }
+      },
+    },
+  })
+  await assert.rejects(downloadVideo('https://cdn.example/video', { fetchImpl, maxBytes: 10 }), /超过大小上限/)
+  assert.equal(read, false)
+})
+
 test('isVideoModelName recognizes video models and skips image variants', () => {
   assert.equal(isVideoModelName('doubao-seedance-2.0-fast'), true)
   assert.equal(isVideoModelName('wan3.0-video'), true)

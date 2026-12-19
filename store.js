@@ -6,7 +6,7 @@
  */
 
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 
@@ -30,11 +30,38 @@ function createQueue() {
   }
 }
 
-async function readJson(file, fallback) {
+const corruptBackups = new Map()
+
+/**
+ * Only a missing file is treated as "start empty". Read errors and corrupt JSON
+ * surface to the caller, and the corrupt file is copied aside before anything
+ * can overwrite it with a fresh empty store.
+ */
+async function readJson(file, fallback, label = '数据') {
+  let text
   try {
-    return JSON.parse(await readFile(file, 'utf8'))
-  } catch {
-    return fallback()
+    text = await readFile(file, 'utf8')
+  } catch (error) {
+    if (error?.code === 'ENOENT') return fallback()
+    throw new Error(`读取${label}失败（${error?.code || '读取错误'}）：${error.message}`)
+  }
+  try {
+    const value = JSON.parse(text)
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('根节点不是 JSON 对象')
+    return value
+  } catch (error) {
+    let backup = corruptBackups.get(file) || ''
+    if (!corruptBackups.has(file)) {
+      try {
+        backup = `${file}.corrupt-${Date.now()}`
+        await copyFile(file, backup)
+        corruptBackups.set(file, backup)
+      } catch {
+        backup = ''
+      }
+    }
+    const hint = backup ? `；原文件已备份为 ${backup}` : ''
+    throw new Error(`${label}文件损坏（${error.message}）${hint}。请修复或移走该文件后重试`)
   }
 }
 
@@ -108,7 +135,7 @@ export function createAssetStore({ dataDir, usageFile, maxAssets = 5000 }) {
 
   async function load() {
     if (loaded && state !== null) return state
-    const raw = await readJson(file, () => ({ version: 1, assets: [] }))
+    const raw = await readJson(file, () => ({ version: 1, assets: [] }), '素材库')
     const list = Array.isArray(raw?.assets) ? raw.assets : []
     const folders = (Array.isArray(raw?.folders) ? raw.folders : [])
       .filter((folder) => folder && typeof folder.id === 'string' && typeof folder.name === 'string')
@@ -136,7 +163,15 @@ export function createAssetStore({ dataDir, usageFile, maxAssets = 5000 }) {
       current.assets.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
       current.assets.length = maxAssets
     }
-    await writeJsonAtomic(file, current).catch(() => {})
+    try {
+      await writeJsonAtomic(file, current)
+    } catch (error) {
+      // In-memory state was mutated before the write; drop it so the next read
+      // reloads what is actually on disk instead of serving unsaved changes.
+      state = null
+      loaded = false
+      throw new Error(`保存素材库失败（${error?.code || '写入错误'}）：${error?.message || error}`)
+    }
   }
 
   function idSet(ids) {
@@ -231,8 +266,10 @@ export function createAssetStore({ dataDir, usageFile, maxAssets = 5000 }) {
       try {
         await unlink(asset.file)
         return true
-      } catch {
-        return false
+      } catch (error) {
+        // Already gone counts as removed; other failures are reported so callers
+        // can keep the record for a retry instead of silently orphaning bytes.
+        return error?.code === 'ENOENT'
       }
     },
     async listFolders() {
@@ -364,7 +401,7 @@ export function createTaskStore({ dataDir, maxTasks = 300 }) {
 
   async function load() {
     if (loaded && state !== null) return state
-    const raw = await readJson(file, () => ({ version: 1, tasks: [] }))
+    const raw = await readJson(file, () => ({ version: 1, tasks: [] }), '视频任务')
     const list = Array.isArray(raw?.tasks) ? raw.tasks : []
     const tasks = list.filter((task) => task && typeof task.id === 'string')
     for (const task of tasks) task.deletedAt = Number(task.deletedAt) > 0 ? Number(task.deletedAt) : 0
@@ -378,7 +415,13 @@ export function createTaskStore({ dataDir, maxTasks = 300 }) {
       current.tasks.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
       current.tasks.length = maxTasks
     }
-    await writeJsonAtomic(file, current).catch(() => {})
+    try {
+      await writeJsonAtomic(file, current)
+    } catch (error) {
+      state = null
+      loaded = false
+      throw new Error(`保存视频任务失败（${error?.code || '写入错误'}）：${error?.message || error}`)
+    }
   }
 
   return {
@@ -414,6 +457,24 @@ export function createTaskStore({ dataDir, maxTasks = 300 }) {
         const index = current.tasks.findIndex((task) => task.id === id)
         if (index < 0) return null
         const next = { ...current.tasks[index], ...patch, updatedAt: Date.now() }
+        current.tasks[index] = next
+        await persist(current)
+        return clone(next)
+      })
+    },
+    /**
+     * Compare-and-set for state machines: `guard` sees the current task inside
+     * the write queue, and nothing is persisted when it returns false. Returns
+     * null when the task is gone or the guard rejected the transition.
+     */
+    async updateIf(id, guard, patch) {
+      return run(async () => {
+        const current = await load()
+        const index = current.tasks.findIndex((task) => task.id === id)
+        if (index < 0) return null
+        const existing = current.tasks[index]
+        if (typeof guard === 'function' && guard(clone(existing)) !== true) return null
+        const next = { ...existing, ...patch, updatedAt: Date.now() }
         current.tasks[index] = next
         await persist(current)
         return clone(next)

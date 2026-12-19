@@ -43,6 +43,7 @@ window.__ModuleLoader__.load({
     var FOLDERS_PATH = ROUTE + "/folders";
     var ASSETS_ARCHIVE_PATH = ROUTE + "/assets/archive";
     var UPLOAD_PATH = ROUTE + "/upload";
+    var REF_LIMITS = { image: 15 * 1024 * 1024, video: 16 * 1024 * 1024, audio: 8 * 1024 * 1024 };
     var GENERATE_PATH = ROUTE + "/generate";
     var TASKS_PATH = ROUTE + "/tasks";
     var TASK_CANCEL_PATH = ROUTE + "/tasks/cancel";
@@ -295,6 +296,24 @@ window.__ModuleLoader__.load({
       "body[data-ds-dark-theme] .dmg-wb-tab[data-on='1'], body[data-ds-dark-theme] .dmg-seg[data-on='1'] { background: rgba(255,255,255,.10); color: #f4f6fb; }",
       ".dmg-seg-count { font-size: 10px; opacity: .7; font-variant-numeric: tabular-nums; }",
       ".dmg-lib-tools { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }",
+      ".dmg-lib-search { position: relative; display: flex; align-items: center; flex: 1 1 220px; min-width: 180px; max-width: 380px; }",
+      ".dmg-lib-search-icon { position: absolute; left: 10px; color: var(--dmg-text-3); font-size: 14px; pointer-events: none; }",
+      ".dmg-lib-search-input { width: 100%; height: 32px; padding: 0 30px 0 28px; border: 1px solid var(--dmg-line-strong); border-radius: 10px; background: var(--dmg-surface); color: var(--dmg-text); font: inherit; font-size: 12px; }",
+      ".dmg-lib-search-input::placeholder { color: var(--dmg-text-3); }",
+      ".dmg-lib-search-input:focus { outline: 2px solid var(--dmg-brand-line); outline-offset: 1px; }",
+      ".dmg-lib-search-clear { position: absolute; right: 4px; width: 24px; height: 24px; border: none; border-radius: 7px; background: transparent; color: var(--dmg-text-2); font-size: 16px; line-height: 1; cursor: pointer; }",
+      ".dmg-lib-search-clear:hover { background: var(--dmg-hover); color: var(--dmg-text); }",
+      ".dmg-asset.selected { border-color: var(--dmg-brand); box-shadow: 0 0 0 2px var(--dmg-brand-soft), 0 10px 26px rgba(16,24,40,.10); }",
+      ".dmg-asset-check { position: absolute; top: 9px; left: 10px; z-index: 4; display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid rgba(255,255,255,.30); border-radius: 8px; background: rgba(12,16,24,.58); backdrop-filter: blur(8px); cursor: pointer; }",
+      ".dmg-asset-check input { width: 14px; height: 14px; margin: 0; accent-color: var(--dmg-brand); cursor: pointer; }",
+      ".dmg-bulkbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 9px 11px; border: 1px solid var(--dmg-brand-line); border-radius: 12px; background: var(--dmg-brand-soft); }",
+      ".dmg-bulkbar.idle { border-color: var(--dmg-line); background: transparent; }",
+      ".dmg-bulkbar.idle .dmg-bulkbar-hint { color: var(--dmg-text-3); }",
+      ".dmg-bulkbar-info { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 12px; }",
+      ".dmg-bulkbar-info strong { font-weight: 600; color: var(--dmg-text); }",
+      ".dmg-bulkbar-hint { color: var(--dmg-text-2); font-size: 11px; }",
+      ".dmg-bulkbar-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }",
+      ".dmg-bulk-select { height: 28px; padding: 0 7px; border: 1px solid var(--dmg-line-strong); border-radius: 8px; background: var(--dmg-surface); color: var(--dmg-text); font: inherit; font-size: 12px; }",
       ".dmg-kind-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; }",
       ".dmg-chip-count { font-size: 10px; opacity: .65; font-variant-numeric: tabular-nums; }",
       ".dmg-lib-result { color: var(--dsw-alias-label-tertiary, #8b93a5); font-size: 11px; font-variant-numeric: tabular-nums; }",
@@ -309,7 +328,7 @@ window.__ModuleLoader__.load({
       ".dmg-asset-open { width: 100%; height: 100%; }",
       ".dmg-asset-open img { width: 100%; height: 100%; max-height: none; object-fit: cover; transition: transform .35s ease; }",
       ".dmg-asset:hover .dmg-asset-open img { transform: scale(1.025); }",
-      ".dmg-asset-badge { position: absolute; top: 10px; left: 10px; z-index: 2; padding: 3px 8px; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; background: rgba(12,16,24,.58); color: #fff; font-size: 10px; font-weight: 600; line-height: 1.4; letter-spacing: .03em; backdrop-filter: blur(8px); }",
+      ".dmg-asset-badge { position: absolute; top: 10px; left: 44px; z-index: 2; padding: 3px 8px; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; background: rgba(12,16,24,.58); color: #fff; font-size: 10px; font-weight: 600; line-height: 1.4; letter-spacing: .03em; backdrop-filter: blur(8px); }",
       ".dmg-asset-badge.archived { left: auto; right: 10px; border-color: rgba(255,255,255,.30); background: rgba(255,255,255,.86); color: #3b4252; }",
       "body[data-ds-dark-theme] .dmg-asset-badge.archived { background: rgba(28,34,48,.88); color: #e4e8f0; }",
       ".dmg-asset-duration { position: absolute; right: 10px; bottom: 10px; z-index: 2; padding: 3px 7px; border-radius: 7px; background: rgba(8,11,18,.68); color: #fff; font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; backdrop-filter: blur(8px); }",
@@ -688,6 +707,9 @@ window.__ModuleLoader__.load({
       });
       var form = formPair[0];
       var setForm = formPair[1];
+      var savedKeyPair = React.useState(false);
+      var hasSavedKey = savedKeyPair[0];
+      var setHasSavedKey = savedKeyPair[1];
       var statusPair = React.useState(null);
       var status = statusPair[0];
       var setStatus = statusPair[1];
@@ -770,12 +792,14 @@ window.__ModuleLoader__.load({
           .then(function (body) {
             if (cancelled) return;
             if (body !== null && body !== undefined && body.ok === true && body.config) {
+              setHasSavedKey(body.config.hasApiKey === true);
               setForm({
                 provider: body.config.provider,
                 baseURL: body.config.baseURL,
                 model: body.config.model,
                 apiKeyEnv: body.config.apiKeyEnv,
-                apiKey: body.config.apiKey,
+                // The server never returns the stored key; an empty field keeps it on save.
+                apiKey: "",
                 size: body.config.size,
                 pricePerImage: body.config.pricePerImage,
                 removeWatermark: body.config.removeWatermark !== false,
@@ -907,6 +931,10 @@ window.__ModuleLoader__.load({
         postJson(CONFIG_PATH, { config: form })
           .then(function (body) {
             if (body !== null && body !== undefined && body.ok === true) {
+              setHasSavedKey(body.config !== null && body.config !== undefined && body.config.hasApiKey === true);
+              setForm(function (current) {
+                return Object.assign({}, current, { apiKey: "" });
+              });
               setStatus({ ok: true, text: "已保存。开着的会话里，下一次出图 / 出视频就用新配置。" });
               loadCost();
               loadPrice(form.model);
@@ -1091,12 +1119,13 @@ window.__ModuleLoader__.load({
             React.createElement("input", {
               type: "password",
               value: form.apiKey,
-              placeholder: "直接填 Key（可选，优先级更高）",
+              placeholder: hasSavedKey ? "已保存（留空保持不变，填写则替换）" : "直接填 Key（可选，优先级更高）",
+              autoComplete: "new-password",
               style: { flex: "1 1 200px" },
               onChange: function (event) { patchForm({ apiKey: event.target.value }); },
             }),
           ),
-          React.createElement("small", null, credentialHint),
+          React.createElement("small", null, credentialHint + (hasSavedKey ? " 已保存的 Key 不会回显。" : "")),
         ),
         React.createElement(
           "div",
@@ -1688,6 +1717,22 @@ window.__ModuleLoader__.load({
         React.createElement("button", { key: "detail", type: "button", className: "dmg-card-link", onClick: function () { if (props.onDetail) props.onDetail(asset); } }, "详情"),
       );
       var mediaChildren = [
+        React.createElement(
+          "label",
+          {
+            key: "select",
+            className: "dmg-asset-check",
+            title: "选择素材（Ctrl/⌘+A 全选）",
+            onClick: function (event) { event.stopPropagation(); },
+          },
+          React.createElement("input", {
+            type: "checkbox",
+            checked: props.selected === true,
+            "aria-label": "选择素材：" + (asset.prompt || asset.name || asset.id),
+            "data-asset-id": asset.id,
+            onChange: function () { if (props.onToggleSelect) props.onToggleSelect(asset.id); },
+          }),
+        ),
         isVideo
           ? React.createElement("video", { key: "media", src: asset.url, controls: true, preload: "metadata", playsInline: true })
           : React.createElement(
@@ -1711,7 +1756,12 @@ window.__ModuleLoader__.load({
       }
       return React.createElement(
         "article",
-        { className: "dmg-asset", "data-kind": asset.kind, "data-archived": asset.archived === true ? "1" : "0" },
+        {
+          className: "dmg-asset" + (props.selected === true ? " selected" : ""),
+          "data-kind": asset.kind,
+          "data-archived": asset.archived === true ? "1" : "0",
+          "data-selected": props.selected === true ? "1" : "0",
+        },
         React.createElement("div", { className: "dmg-asset-media" }, mediaChildren),
         React.createElement(
           "div",
@@ -2142,6 +2192,16 @@ window.__ModuleLoader__.load({
       var filterPair = React.useState("all");
       var filter = filterPair[0];
       var setFilter = filterPair[1];
+      var queryPair = React.useState("");
+      var query = queryPair[0];
+      var setQuery = queryPair[1];
+      var selectedIdsPair = React.useState([]);
+      var selectedIds = selectedIdsPair[0];
+      var setSelectedIds = selectedIdsPair[1];
+      var bulkBusyPair = React.useState(false);
+      var bulkBusy = bulkBusyPair[0];
+      var setBulkBusy = bulkBusyPair[1];
+      var searchInputRef = React.useRef(null);
       var foldersPair = React.useState([]);
       var folders = foldersPair[0];
       var setFolders = foldersPair[1];
@@ -2237,6 +2297,11 @@ window.__ModuleLoader__.load({
               setAssets(Array.isArray(body.assets) ? body.assets : []);
               setFolders(Array.isArray(body.folders) ? body.folders : []);
               if (body.dirs) setDirs(body.dirs);
+              setSelectedIds(function (current) {
+                return current.filter(function (id) {
+                  return body.assets.some(function (asset) { return asset && asset.id === id; });
+                });
+              });
             }
             return body;
           })
@@ -2397,6 +2462,13 @@ window.__ModuleLoader__.load({
         if (file === null || file === undefined) return;
         var target = uploadTargetRef.current;
         var kind = uploadKindRef.current;
+        var maxBytes = REF_LIMITS[kind] || REF_LIMITS.image;
+        // Allow choosing the same file again after a failure or a removal.
+        try { event.target.value = ""; } catch (error) { /* ignore */ }
+        if (Number(file.size || 0) > maxBytes) {
+          setNotice({ ok: false, text: "文件太大：" + (file.name || "文件") + " 约 " + (Number(file.size) / 1048576).toFixed(1) + " MB，" + (kind === "video" ? "参考视频" : kind === "audio" ? "参考音频" : "参考图") + "上限 " + Math.round(maxBytes / 1048576) + " MB。请压缩或换一个文件" });
+          return;
+        }
         setNotice({ ok: true, text: "正在上传 " + (file.name || "文件") + " …" });
         uploadBinary(file, kind)
           .then(function (body) {
@@ -2745,18 +2817,160 @@ window.__ModuleLoader__.load({
         });
       }
 
+      function assetMatchesQuery(asset, raw) {
+        if (!asset) return false;
+        var text = String(raw || "").trim().toLowerCase();
+        if (!text) return true;
+        var folderName = "";
+        for (var i = 0; i < folders.length; i += 1) {
+          if (folders[i] && folders[i].id === asset.folderId) {
+            folderName = folders[i].name || "";
+            break;
+          }
+        }
+        var haystack = [
+          asset.prompt,
+          asset.name,
+          asset.model,
+          asset.mode,
+          folderName,
+          asset.kind === "video" ? "视频" : "图片",
+        ]
+          .filter(function (part) { return part !== null && part !== undefined && part !== ""; })
+          .join(" ")
+          .toLowerCase();
+        return text.split(/\s+/).every(function (term) { return haystack.indexOf(term) !== -1; });
+      }
+
+      function clearSelection() {
+        setSelectedIds([]);
+      }
+
+      function toggleAssetSelected(id) {
+        setSelectedIds(function (current) {
+          return current.indexOf(id) === -1
+            ? current.concat([id])
+            : current.filter(function (item) { return item !== id; });
+        });
+      }
+
+      function selectAllVisible() {
+        setSelectedIds(visibleAssets.map(function (asset) { return asset.id; }));
+      }
+
+      function selectedAssetsNow() {
+        var chosen = {};
+        selectedIds.forEach(function (id) { chosen[id] = true; });
+        return assets.filter(function (asset) {
+          if (!asset || chosen[asset.id] !== true) return false;
+          if (showArchived ? asset.archived !== true : asset.archived === true) return false;
+          if (filter !== "all" && asset.kind !== filter) return false;
+          if (folderFilter === "none" && asset.folderId) return false;
+          if (folderFilter !== "all" && folderFilter !== "none" && asset.folderId !== folderFilter) return false;
+          return assetMatchesQuery(asset, query);
+        });
+      }
+
+      function bulkMoveSelected(folderId) {
+        if (bulkBusy) return;
+        var ids = selectedAssetsNow().map(function (asset) { return asset.id; });
+        if (ids.length === 0) return;
+        var target = folderId === "__root__" || folderId === "" ? null : folderId;
+        setBulkBusy(true);
+        postJson(ASSET_MOVE_PATH, { ids: ids, folderId: target })
+          .then(function (body) {
+            setBulkBusy(false);
+            if (body !== null && body !== undefined && body.ok === true) {
+              var folder = null;
+              for (var i = 0; i < folders.length; i += 1) {
+                if (folders[i].id === target) {
+                  folder = folders[i];
+                  break;
+                }
+              }
+              setNotice({ ok: true, text: "已移动 " + ids.length + " 个素材到「" + (folder ? folder.name : "未分类") + "」" });
+              clearSelection();
+              reloadAssets();
+            } else {
+              setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "批量移动失败" });
+            }
+          })
+          .catch(function () {
+            setBulkBusy(false);
+            setNotice({ ok: false, text: "批量移动失败：无法连接到宿主" });
+          });
+      }
+
+      function bulkArchiveSelected() {
+        if (bulkBusy) return;
+        var ids = selectedAssetsNow().map(function (asset) { return asset.id; });
+        if (ids.length === 0) return;
+        var flag = !showArchived;
+        setBulkBusy(true);
+        postJson(ASSETS_ARCHIVE_PATH, { ids: ids, archived: flag })
+          .then(function (body) {
+            setBulkBusy(false);
+            if (body !== null && body !== undefined && body.ok === true) {
+              setNotice({
+                ok: true,
+                text: flag ? "已归档 " + ids.length + " 个素材，可在「归档箱」里找回" : "已移出归档 " + ids.length + " 个素材，回到素材库",
+              });
+              clearSelection();
+              setLightbox(null);
+              reloadAssets();
+            } else {
+              setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "批量归档失败" });
+            }
+          })
+          .catch(function () {
+            setBulkBusy(false);
+            setNotice({ ok: false, text: "批量归档失败：无法连接到宿主" });
+          });
+      }
+
+      function bulkDeleteSelected() {
+        if (bulkBusy) return;
+        var list = selectedAssetsNow();
+        if (list.length === 0) return;
+        var ids = list.map(function (asset) { return asset.id; });
+        askConfirm({
+          title: "移入回收站？",
+          message: "选中的 " + ids.length + " 个素材会移入回收站，归档状态会保留。",
+          detail: "之后可以在回收站中恢复。",
+          confirmLabel: "移入回收站",
+          icon: "trash",
+          onConfirm: function () {
+            setBulkBusy(true);
+            postJson(ASSET_DELETE_PATH, { ids: ids })
+              .then(function (body) {
+                setBulkBusy(false);
+                if (body !== null && body !== undefined && body.ok === true) {
+                  setNotice({ ok: true, text: "已移入回收站 " + ids.length + " 个素材" });
+                  clearSelection();
+                  setLightbox(null);
+                  reloadAssets();
+                  reloadRecycle();
+                } else {
+                  setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "批量删除失败" });
+                }
+              })
+              .catch(function () {
+                setBulkBusy(false);
+                setNotice({ ok: false, text: "批量删除失败：无法连接到宿主" });
+              });
+          },
+        });
+      }
+
       function lightboxList() {
         var list = assets.filter(function (asset) {
           if (!asset || asset.kind === "video") return false;
-          return showArchived ? asset.archived === true : asset.archived !== true;
+          if (!(showArchived ? asset.archived === true : asset.archived !== true)) return false;
+          if (filter === "video") return false;
+          if (folderFilter === "none" && asset.folderId) return false;
+          if (folderFilter !== "all" && folderFilter !== "none" && asset.folderId !== folderFilter) return false;
+          return assetMatchesQuery(asset, query);
         });
-        if (filter === "video") return [];
-        if (folderFilter === "none") {
-          return list.filter(function (asset) { return !asset.folderId; });
-        }
-        if (folderFilter !== "all") {
-          return list.filter(function (asset) { return asset.folderId === folderFilter; });
-        }
         return list;
       }
 
@@ -2788,7 +3002,7 @@ window.__ModuleLoader__.load({
         return function () {
           window.removeEventListener("keydown", onKey);
         };
-      }, [lightbox, assets, filter, folderFilter, showArchived]);
+      }, [lightbox, assets, filter, folderFilter, showArchived, query, folders]);
 
       React.useEffect(function () {
         if (detail === null || detail === undefined) return undefined;
@@ -2980,6 +3194,7 @@ window.__ModuleLoader__.load({
       function toggleArchiveView() {
         setShowArchived(!showArchived);
         setFolderFilter("all");
+        clearSelection();
         setLightbox(null);
       }
 
@@ -3124,12 +3339,15 @@ window.__ModuleLoader__.load({
           : activeAssets.filter(function (asset) {
               return asset && asset.kind === filter;
             });
-      var visibleAssets =
+      var filteredAssets =
         folderFilter === "all"
           ? kindAssets
           : folderFilter === "none"
             ? kindAssets.filter(function (asset) { return asset && !asset.folderId; })
             : kindAssets.filter(function (asset) { return asset && asset.folderId === folderFilter; });
+      var visibleAssets = filteredAssets.filter(function (asset) { return assetMatchesQuery(asset, query); });
+      var selectedVisible = visibleAssets.filter(function (asset) { return selectedIds.indexOf(asset.id) !== -1; });
+      var allVisibleSelected = visibleAssets.length > 0 && selectedVisible.length === visibleAssets.length;
       var folderCounts = {};
       activeAssets.forEach(function (asset) {
         if (!asset) return;
@@ -3141,6 +3359,47 @@ window.__ModuleLoader__.load({
         if (folder.id === folderFilter) selectedFolder = folder;
       });
 
+      React.useEffect(function () {
+        if (tab !== "library") return undefined;
+        function onLibraryKey(event) {
+          if (lightbox || detail || picker || settingsOpen || confirmDialog) return;
+          var target = event.target;
+          var tag = target && target.tagName ? String(target.tagName).toLowerCase() : "";
+          var typing = tag === "input" || tag === "textarea" || tag === "select" || (target && target.isContentEditable === true);
+          if (typing) {
+            if (event.key === "Escape" && target === searchInputRef.current) {
+              setQuery("");
+              target.blur();
+            }
+            return;
+          }
+          if (event.key === "/") {
+            event.preventDefault();
+            if (searchInputRef.current) searchInputRef.current.focus();
+            return;
+          }
+          var mod = event.ctrlKey || event.metaKey;
+          if (mod && (event.key === "a" || event.key === "A")) {
+            event.preventDefault();
+            selectAllVisible();
+            return;
+          }
+          if (event.key === "Escape") {
+            if (selectedVisible.length > 0) clearSelection();
+            else if (query) setQuery("");
+            return;
+          }
+          if (event.key === "Delete" && selectedVisible.length > 0) {
+            event.preventDefault();
+            bulkDeleteSelected();
+          }
+        }
+        window.addEventListener("keydown", onLibraryKey);
+        return function () {
+          window.removeEventListener("keydown", onLibraryKey);
+        };
+      }, [tab, query, selectedIds, assets, folders, lightbox, detail, picker, settingsOpen, confirmDialog, showArchived, filter, folderFilter, bulkBusy]);
+
       function tabButton(id, text, count, tone) {
         return React.createElement(
           "button",
@@ -3150,6 +3409,7 @@ window.__ModuleLoader__.load({
             "data-on": tab === id ? "1" : "0",
             onClick: function () {
               setTab(id);
+              clearSelection();
               if (id === "trash") reloadRecycle();
               if (id === "library") reloadAssets();
             },
@@ -3744,7 +4004,7 @@ window.__ModuleLoader__.load({
             type: "button",
             className: "dmg-chip dmg-kind-chip",
             "data-on": filter === pair[0] ? "1" : "0",
-            onClick: function () { setFilter(pair[0]); },
+            onClick: function () { setFilter(pair[0]); clearSelection(); },
           },
           pair[1],
           React.createElement("span", { className: "dmg-chip-count" }, String(pair[2])),
@@ -3759,7 +4019,7 @@ window.__ModuleLoader__.load({
             type: "button",
             className: "dmg-folder-item",
             "data-on": folderFilter === key ? "1" : "0",
-            onClick: function () { setFolderFilter(key); },
+            onClick: function () { setFolderFilter(key); clearSelection(); },
           },
           React.createElement("span", { className: "dmg-folder-name", title: name }, name),
           React.createElement("span", { className: "dmg-folder-count" }, String(count)),
@@ -3894,30 +4154,115 @@ window.__ModuleLoader__.load({
         : selectedFolder !== null
           ? "当前文件夹中的素材。归档与删除会分别进入归档箱和回收站，原文件夹信息会保留。"
           : "所有未归档的素材。按类型或文件夹筛选，快速找到下一次生成的参考。";
-      var emptyTitle = showArchived ? "归档箱里还没有素材" : assets.length === 0 ? "素材库还是空的" : "这个筛选下还没有素材";
-      var emptyText = showArchived
-        ? "在素材卡片的「更多」菜单里选择「归档」，素材就会收进这里。"
-        : assets.length === 0
-          ? "去「生图」或「生视频」生成第一件作品，也可以把已有素材当作下一次的参考。"
-          : "可以换一个文件夹或类型看看。";
-      var emptyAction = showArchived
-        ? React.createElement("button", { type: "button", className: "dmg-btn small", onClick: toggleArchiveView }, "去素材库")
-        : assets.length === 0
+      var hasQuery = query.trim() !== "";
+      var emptyTitle = hasQuery
+        ? "没有找到匹配的素材"
+        : showArchived
+          ? "归档箱里还没有素材"
+          : assets.length === 0
+            ? "素材库还是空的"
+            : "这个筛选下还没有素材";
+      var emptyText = hasQuery
+        ? "没有找到包含「" + query.trim() + "」的素材。换个关键词，或清除搜索与筛选后再看看。"
+        : showArchived
+          ? "在素材卡片的「更多」菜单里选择「归档」，素材就会收进这里。"
+          : assets.length === 0
+            ? "去「生图」或「生视频」生成第一件作品，也可以把已有素材当作下一次的参考。"
+            : "可以换一个文件夹或类型看看。";
+      var emptyAction = hasQuery
+        ? React.createElement(
+            "button",
+            {
+              type: "button",
+              className: "dmg-btn small",
+              onClick: function () { setQuery(""); setFilter("all"); setFolderFilter("all"); },
+            },
+            "清除搜索与筛选",
+          )
+        : showArchived
+          ? React.createElement("button", { type: "button", className: "dmg-btn small", onClick: toggleArchiveView }, "去素材库")
+          : assets.length === 0
+            ? React.createElement(
+                React.Fragment,
+                null,
+                React.createElement("button", { type: "button", className: "dmg-btn small primary", onClick: function () { setTab("image"); } }, "去生图"),
+                React.createElement("button", { type: "button", className: "dmg-btn small", onClick: function () { setTab("video"); } }, "去生视频"),
+              )
+            : React.createElement(
+                "button",
+                {
+                  type: "button",
+                  className: "dmg-btn small",
+                  onClick: function () { setFilter("all"); setFolderFilter("all"); },
+                },
+                "清除筛选",
+              );
+
+      var bulkBar =
+        visibleAssets.length > 0
           ? React.createElement(
-              React.Fragment,
-              null,
-              React.createElement("button", { type: "button", className: "dmg-btn small primary", onClick: function () { setTab("image"); } }, "去生图"),
-              React.createElement("button", { type: "button", className: "dmg-btn small", onClick: function () { setTab("video"); } }, "去生视频"),
+              "div",
+              { className: "dmg-bulkbar" + (selectedVisible.length > 0 ? "" : " idle"), role: "region", "aria-label": "批量操作" },
+              React.createElement(
+                "div",
+                { className: "dmg-bulkbar-info" },
+                React.createElement("strong", null, selectedVisible.length > 0 ? "已选 " + selectedVisible.length + " 件" : "批量整理"),
+                React.createElement(
+                  "span",
+                  { className: "dmg-bulkbar-hint" },
+                  selectedVisible.length > 0
+                    ? allVisibleSelected
+                      ? "已全选当前结果"
+                      : "Ctrl/⌘+A 全选 · Delete 移入回收站"
+                    : "勾选卡片左上角，或点「全选当前」",
+                ),
+              ),
+              React.createElement(
+                "div",
+                { className: "dmg-bulkbar-actions" },
+                React.createElement(
+                  "button",
+                  {
+                    type: "button",
+                    className: "dmg-btn small",
+                    disabled: bulkBusy,
+                    onClick: function () { if (allVisibleSelected) clearSelection(); else selectAllVisible(); },
+                  },
+                  allVisibleSelected ? "取消全选" : "全选当前",
+                ),
+                React.createElement(
+                  "select",
+                  {
+                    className: "dmg-bulk-select",
+                    value: "",
+                    disabled: bulkBusy || selectedVisible.length === 0,
+                    "aria-label": "批量移动到文件夹",
+                    onChange: function (event) { bulkMoveSelected(event.target.value); },
+                  },
+                  React.createElement("option", { value: "", disabled: true }, "移动到…"),
+                  React.createElement("option", { value: "__root__" }, "未分类"),
+                  folders.map(function (folder) {
+                    return React.createElement("option", { key: folder.id, value: folder.id }, folder.name);
+                  }),
+                ),
+                React.createElement(
+                  "button",
+                  { type: "button", className: "dmg-btn small", disabled: bulkBusy || selectedVisible.length === 0, onClick: bulkArchiveSelected },
+                  showArchived ? "移出归档" : "归档",
+                ),
+                React.createElement(
+                  "button",
+                  { type: "button", className: "dmg-btn small danger-ghost", disabled: bulkBusy || selectedVisible.length === 0, onClick: bulkDeleteSelected },
+                  "移入回收站",
+                ),
+                React.createElement(
+                  "button",
+                  { type: "button", className: "dmg-btn small", disabled: bulkBusy || selectedVisible.length === 0, onClick: clearSelection },
+                  "取消选择",
+                ),
+              ),
             )
-          : React.createElement(
-              "button",
-              {
-                type: "button",
-                className: "dmg-btn small",
-                onClick: function () { setFilter("all"); setFolderFilter("all"); },
-              },
-              "清除筛选",
-            );
+          : null;
 
       var libraryPanel = React.createElement(
         "section",
@@ -3975,8 +4320,39 @@ window.__ModuleLoader__.load({
             "div",
             { className: "dmg-lib-tools" },
             React.createElement("div", { className: "dmg-modes" }, filterChips),
-            React.createElement("span", { className: "dmg-lib-result" }, "显示 " + visibleAssets.length + " 件"),
+            React.createElement(
+              "div",
+              { className: "dmg-lib-search" },
+              React.createElement("span", { className: "dmg-lib-search-icon", "aria-hidden": "true" }, "⌕"),
+              React.createElement("input", {
+                ref: searchInputRef,
+                type: "search",
+                className: "dmg-lib-search-input",
+                value: query,
+                placeholder: "搜索提示词、模型或文件夹（ / 聚焦）",
+                "aria-label": "搜索素材",
+                onChange: function (event) { setQuery(event.target.value); },
+              }),
+              query
+                ? React.createElement(
+                    "button",
+                    {
+                      type: "button",
+                      className: "dmg-lib-search-clear",
+                      "aria-label": "清除搜索",
+                      onClick: function () { setQuery(""); if (searchInputRef.current) searchInputRef.current.focus(); },
+                    },
+                    "×",
+                  )
+                : null,
+            ),
+            React.createElement(
+              "span",
+              { className: "dmg-lib-result" },
+              hasQuery ? "匹配 " + visibleAssets.length + " / " + filteredAssets.length + " 件" : "显示 " + visibleAssets.length + " 件",
+            ),
           ),
+          bulkBar,
           visibleAssets.length === 0
             ? React.createElement(
                 "div",
@@ -3994,6 +4370,8 @@ window.__ModuleLoader__.load({
                     key: asset.id,
                     asset: asset,
                     folders: folders,
+                    selected: selectedIds.indexOf(asset.id) !== -1,
+                    onToggleSelect: toggleAssetSelected,
                     onUseImage: applyAssetAsImage,
                     onMakeVideo: makeVideoFromAsset,
                     onUseVideo: applyAssetAsVideo,

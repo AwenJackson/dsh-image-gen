@@ -10,7 +10,7 @@
  * broken session.
  */
 
-import { appendFile, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises'
 import { createReadStream, readFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
@@ -58,7 +58,6 @@ const MAX_IMAGE_REF_BYTES = 15 * 1024 * 1024
 const MAX_VIDEO_REF_BYTES = 16 * 1024 * 1024
 const MAX_AUDIO_REF_BYTES = 8 * 1024 * 1024
 const MAX_INLINE_REQUEST_BYTES = 30 * 1024 * 1024
-const MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 const VIDEO_POLL_MS = 5000
 const VIDEO_TASK_TIMEOUT_MS = 20 * 60 * 1000
 const GUARDED_TOOLS = new Set(['generate_image', 'generate_video'])
@@ -166,29 +165,46 @@ function credentialValue(envName) {
 }
 
 async function loadConfig() {
+  let raw
   try {
-    const raw = await readFile(CONFIG_FILE, 'utf8')
-    const parsed = JSON.parse(raw)
-    const defaults = DEFAULT_CONFIG()
-    return {
-      provider: asString(parsed?.provider, defaults.provider),
-      baseURL: asString(parsed?.baseURL, defaults.baseURL),
-      model: asString(parsed?.model, defaults.model),
-      videoModel: asString(parsed?.videoModel, defaults.videoModel) || defaults.videoModel,
-      apiKeyEnv: asString(parsed?.apiKeyEnv, defaults.apiKeyEnv),
-      apiKey: asString(parsed?.apiKey, defaults.apiKey),
-      size: asString(parsed?.size, defaults.size),
-      pricePerImage: normalizePrice(parsed?.pricePerImage, defaults.pricePerImage),
-      removeWatermark: parsed?.removeWatermark !== false,
-      displayMode: normalizeDisplayMode(parsed?.displayMode),
-      videoResolution: asString(parsed?.videoResolution, defaults.videoResolution) || defaults.videoResolution,
-      videoDuration: normalizeDuration(parsed?.videoDuration, defaults.videoDuration),
-      videoRatio: asString(parsed?.videoRatio, defaults.videoRatio).trim() || defaults.videoRatio,
-      outputDir: asString(parsed?.outputDir, defaults.outputDir).trim(),
-    }
-  } catch {
-    return DEFAULT_CONFIG()
+    raw = await readFile(CONFIG_FILE, 'utf8')
+  } catch (error) {
+    if (error?.code === 'ENOENT') return DEFAULT_CONFIG()
+    throw new Error(`读取生图配置失败（${error?.code || '读取错误'}）：${error.message}`)
   }
+  let parsed
+  try {
+    parsed = JSON.parse(raw)
+  } catch (error) {
+    throw new Error(`生图配置文件损坏（${error.message}）。请到「设置 → 生图」重新保存配置`)
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('生图配置文件损坏（根节点不是 JSON 对象）。请到「设置 → 生图」重新保存配置')
+  }
+  const defaults = DEFAULT_CONFIG()
+  return {
+    provider: asString(parsed?.provider, defaults.provider),
+    baseURL: asString(parsed?.baseURL, defaults.baseURL),
+    model: asString(parsed?.model, defaults.model),
+    videoModel: asString(parsed?.videoModel, defaults.videoModel) || defaults.videoModel,
+    apiKeyEnv: asString(parsed?.apiKeyEnv, defaults.apiKeyEnv),
+    apiKey: asString(parsed?.apiKey, defaults.apiKey),
+    size: asString(parsed?.size, defaults.size),
+    pricePerImage: normalizePrice(parsed?.pricePerImage, defaults.pricePerImage),
+    removeWatermark: parsed?.removeWatermark !== false,
+    displayMode: normalizeDisplayMode(parsed?.displayMode),
+    videoResolution: asString(parsed?.videoResolution, defaults.videoResolution) || defaults.videoResolution,
+    videoDuration: normalizeDuration(parsed?.videoDuration, defaults.videoDuration),
+    videoRatio: asString(parsed?.videoRatio, defaults.videoRatio).trim() || defaults.videoRatio,
+    outputDir: asString(parsed?.outputDir, defaults.outputDir).trim(),
+  }
+}
+
+/** Shape returned to the browser: never includes the stored API key. */
+function publicConfig(config) {
+  const source = config && typeof config === 'object' ? config : {}
+  const { apiKey, ...rest } = source
+  return { ...rest, apiKey: '', hasApiKey: asString(apiKey).trim() !== '' }
 }
 
 function normalizePrice(value, fallback = 0.2) {
@@ -208,15 +224,27 @@ function normalizeDisplayMode(value) {
   return DISPLAY_MODES.includes(value) ? value : 'both'
 }
 
-async function saveConfig(next) {
+async function saveConfig(next, options = {}) {
   const defaults = DEFAULT_CONFIG()
+  let existingApiKey = ''
+  try {
+    existingApiKey = asString((await loadConfig()).apiKey)
+  } catch {
+    // A damaged config must not block the user from saving a fresh one from the settings page.
+    existingApiKey = ''
+  }
+  const typedKey = asString(next?.apiKey).trim()
+  // An empty field means "keep the stored key": GET /config never sends it back,
+  // so a plain Save must not erase it. `clearApiKey: true` removes it explicitly.
+  const keepExisting = typedKey === '' || /^•+$/.test(typedKey)
+  const apiKey = options.clearApiKey === true ? '' : keepExisting ? existingApiKey : typedKey
   const clean = {
     provider: PROVIDERS[next?.provider] ? next.provider : defaults.provider,
     baseURL: asString(next?.baseURL, defaults.baseURL).trim(),
     model: asString(next?.model, defaults.model).trim(),
     videoModel: asString(next?.videoModel, defaults.videoModel).trim(),
     apiKeyEnv: asString(next?.apiKeyEnv, defaults.apiKeyEnv).trim(),
-    apiKey: asString(next?.apiKey, '').trim(),
+    apiKey,
     size: asString(next?.size, defaults.size).trim() || defaults.size,
     pricePerImage: normalizePrice(next?.pricePerImage, defaults.pricePerImage),
     removeWatermark: next?.removeWatermark !== false,
@@ -749,6 +777,61 @@ function maxRefBytes(kind) {
 }
 
 /**
+ * Identify an uploaded reference by its leading bytes rather than trusting the
+ * filename. Returns the canonical kind/extension/mime, or null for unsupported data.
+ */
+function sniffReference(buffer) {
+  const head = buffer.subarray(0, 32)
+  const ascii = (start, end) => head.subarray(start, end).toString('latin1')
+  if (buffer.length >= 8 && head[0] === 0x89 && ascii(1, 4) === 'PNG' && head[4] === 0x0d && head[5] === 0x0a && head[6] === 0x1a && head[7] === 0x0a) {
+    return { kind: 'image', ext: '.png', mime: 'image/png' }
+  }
+  if (buffer.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) {
+    return { kind: 'image', ext: '.jpg', mime: 'image/jpeg' }
+  }
+  if (buffer.length >= 6 && (ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a')) {
+    return { kind: 'image', ext: '.gif', mime: 'image/gif' }
+  }
+  if (buffer.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') {
+    return { kind: 'image', ext: '.webp', mime: 'image/webp' }
+  }
+  if (buffer.length >= 2 && ascii(0, 2) === 'BM') {
+    return { kind: 'image', ext: '.bmp', mime: 'image/bmp' }
+  }
+  if (buffer.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WAVE') {
+    return { kind: 'audio', ext: '.wav', mime: 'audio/wav' }
+  }
+  if (buffer.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'AVI ') {
+    return { kind: 'video', ext: '.avi', mime: 'video/x-msvideo' }
+  }
+  if (buffer.length >= 4 && ascii(0, 4) === 'OggS') {
+    return { kind: 'audio', ext: '.ogg', mime: 'audio/ogg' }
+  }
+  if (buffer.length >= 4 && ascii(0, 4) === 'fLaC') {
+    return { kind: 'audio', ext: '.flac', mime: 'audio/flac' }
+  }
+  if (buffer.length >= 3 && (ascii(0, 3) === 'ID3' || (head[0] === 0xff && (head[1] & 0xe0) === 0xe0 && (head[1] & 0x06) !== 0))) {
+    return { kind: 'audio', ext: '.mp3', mime: 'audio/mpeg' }
+  }
+  if (buffer.length >= 4 && head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) {
+    // EBML container: WebM for our purposes (Matroska shares the signature).
+    return { kind: 'video', ext: '.webm', mime: 'video/webm' }
+  }
+  if (buffer.length >= 12 && ascii(4, 8) === 'ftyp') {
+    const brand = ascii(8, 12)
+    if (brand === 'M4A ' || brand === 'M4B ' || brand === 'F4A ') {
+      return { kind: 'audio', ext: '.m4a', mime: 'audio/mp4' }
+    }
+    if (brand === 'qt  ') return { kind: 'video', ext: '.mov', mime: 'video/quicktime' }
+    if (/^(isom|iso[2-9]|mp4[12]|avc1|M4V |MSNV|3gp[4-9]|dash)$/.test(brand)) {
+      return { kind: 'video', ext: '.mp4', mime: 'video/mp4' }
+    }
+    return null
+  }
+  return null
+}
+
+/**
  * Turn a reference descriptor into a URL the provider can read.
  * Accepts: 'https://…' | 'data:…' | 'asset:<id>' | '<asset id>' | local path
  *       or { assetId } | { url } | { path } | { dataUrl }.
@@ -983,13 +1066,29 @@ async function startVideoTask(options) {
 
 const videoRefreshInflight = new Map()
 
+function activeTaskGuard(task) {
+  return !isTerminalVideoStatus(task.status) && !(Number(task.deletedAt) > 0)
+}
+
+async function activeTaskSnapshot(id) {
+  const task = await taskStore.get(id)
+  if (!task || Number(task.deletedAt) > 0) return null
+  return task
+}
+
+/** Update only while the task is still active and not in the recycle bin. */
+async function updateActiveVideoTask(id, patch) {
+  const updated = await taskStore.updateIf(id, activeTaskGuard, patch)
+  return updated || (await taskStore.get(id))
+}
+
 async function refreshVideoTask(taskOrId) {
   const id = typeof taskOrId === 'string' ? taskOrId : taskOrId?.id
   if (typeof id !== 'string' || id === '') return null
   const running = videoRefreshInflight.get(id)
   if (running !== undefined) return running
   const promise = (async () => {
-    let task = await taskStore.get(id)
+    let task = await activeTaskSnapshot(id)
     if (!task) return null
     if (isTerminalVideoStatus(task.status)) return task
     if (typeof task.providerTaskId !== 'string' || task.providerTaskId === '') return task
@@ -998,11 +1097,11 @@ async function refreshVideoTask(taskOrId) {
       const config = await loadConfig()
       info = await fetchVideoTask({ baseURL: config.baseURL, apiKey: resolveApiKey(config), taskId: task.providerTaskId })
     } catch (error) {
-      return await taskStore.update(id, { lastError: String(error?.message || error), lastCheckedAt: Date.now() })
+      return await updateActiveVideoTask(id, { lastError: String(error?.message || error), lastCheckedAt: Date.now() })
     }
     const now = Date.now()
     if (info.status === 'failed' || info.status === 'cancelled') {
-      return await taskStore.update(id, {
+      return await updateActiveVideoTask(id, {
         status: info.status,
         error: info.error || (info.status === 'cancelled' ? '任务已取消' : '视频任务失败（服务商没有给出原因）'),
         usage: info.usage || null,
@@ -1010,61 +1109,57 @@ async function refreshVideoTask(taskOrId) {
       })
     }
     if (info.status !== 'succeeded') {
-      return await taskStore.update(id, {
+      return await updateActiveVideoTask(id, {
         status: info.status === 'queued' ? 'queued' : 'running',
         lastCheckedAt: now,
         lastError: '',
       })
     }
-    const fresh = await taskStore.get(id)
+    const fresh = await activeTaskSnapshot(id)
     if (!fresh || isTerminalVideoStatus(fresh.status)) return fresh
     if (typeof info.videoUrl !== 'string' || info.videoUrl === '') {
-      return await taskStore.update(id, { status: 'failed', error: '视频任务显示成功，但服务商没有返回视频地址', lastCheckedAt: now })
+      return await updateActiveVideoTask(id, { status: 'failed', error: '视频任务显示成功，但服务商没有返回视频地址', lastCheckedAt: now })
     }
+    let addedAssetId = null
+    let file = ''
     try {
       const downloaded = await downloadVideo(info.videoUrl)
-      const dir = typeof fresh.outputDir === 'string' && fresh.outputDir !== '' ? fresh.outputDir : MEDIA_DIR
+      // A cancel/trash may have landed while the download was in flight.
+      const afterDownload = await activeTaskSnapshot(id)
+      if (!afterDownload || isTerminalVideoStatus(afterDownload.status)) return afterDownload
+      const dir = typeof afterDownload.outputDir === 'string' && afterDownload.outputDir !== '' ? afterDownload.outputDir : MEDIA_DIR
       await mkdir(dir, { recursive: true })
       const fileName = `vid-${Date.now()}-${randomUUID().slice(0, 8)}.${downloaded.ext}`
-      const file = join(dir, fileName)
+      file = join(dir, fileName)
       await writeFile(file, downloaded.bytes)
+      const beforeRegister = await activeTaskSnapshot(id)
+      if (!beforeRegister || isTerminalVideoStatus(beforeRegister.status)) {
+        await unlink(file).catch(() => {})
+        return beforeRegister
+      }
       const finishedAt = Date.now()
       const asset = await assetStore.add({
         kind: 'video',
         file,
         name: fileName,
-        prompt: fresh.prompt || '',
-        mode: fresh.mode,
-        model: fresh.model,
-        provider: fresh.provider,
-        resolution: fresh.params?.resolution || '',
-        ratio: fresh.params?.ratio || '',
-        duration: fresh.params?.duration ?? null,
+        prompt: beforeRegister.prompt || '',
+        mode: beforeRegister.mode,
+        model: beforeRegister.model,
+        provider: beforeRegister.provider,
+        resolution: beforeRegister.params?.resolution || '',
+        ratio: beforeRegister.params?.ratio || '',
+        duration: beforeRegister.params?.duration ?? null,
         createdAt: finishedAt,
-        sessionId: fresh.sessionId || '',
-        source: fresh.source || 'chat',
+        sessionId: beforeRegister.sessionId || '',
+        source: beforeRegister.source || 'chat',
         bytes: downloaded.bytes.length,
-        taskId: fresh.id,
-        refs: fresh.refs || [],
+        taskId: beforeRegister.id,
+        refs: beforeRegister.refs || [],
         cost: 0,
         billing: 'per-use',
       })
-      await appendUsage({
-        ts: finishedAt,
-        sessionId: fresh.sessionId || null,
-        kind: 'video',
-        mode: fresh.mode,
-        provider: fresh.provider,
-        model: fresh.model,
-        resolution: fresh.params?.resolution || '',
-        duration: fresh.params?.duration ?? null,
-        cost: 0,
-        file,
-        prompt: fresh.prompt || '',
-        assetId: asset.id,
-        taskId: fresh.id,
-      })
-      return await taskStore.update(id, {
+      addedAssetId = asset.id
+      const updated = await taskStore.updateIf(id, activeTaskGuard, {
         status: 'succeeded',
         assetId: asset.id,
         file,
@@ -1075,11 +1170,39 @@ async function refreshVideoTask(taskOrId) {
         lastCheckedAt: finishedAt,
         finishedAt,
       })
+      if (!updated) {
+        // Cancel/trash/purge won the race during commit: roll back this attempt.
+        await assetStore.remove(asset.id).catch(() => {})
+        await unlink(file).catch(() => {})
+        return await taskStore.get(id)
+      }
+      await appendUsage({
+        ts: finishedAt,
+        sessionId: beforeRegister.sessionId || null,
+        kind: 'video',
+        mode: beforeRegister.mode,
+        provider: beforeRegister.provider,
+        model: beforeRegister.model,
+        resolution: beforeRegister.params?.resolution || '',
+        duration: beforeRegister.params?.duration ?? null,
+        cost: 0,
+        file,
+        prompt: beforeRegister.prompt || '',
+        assetId: asset.id,
+        taskId: beforeRegister.id,
+      }).catch(() => {})
+      return updated
     } catch (error) {
-      const attempts = (Number(fresh.downloadAttempts) || 0) + 1
+      if (addedAssetId) {
+        await assetStore.remove(addedAssetId).catch(() => {})
+        if (file) await unlink(file).catch(() => {})
+      }
+      const latest = await activeTaskSnapshot(id)
+      if (!latest || isTerminalVideoStatus(latest.status)) return latest
+      const attempts = (Number(latest.downloadAttempts) || 0) + 1
       const message = `视频已生成但下载失败：${String(error?.message || error)}`
-      if (attempts >= 3) return await taskStore.update(id, { status: 'failed', error: message, lastCheckedAt: now })
-      return await taskStore.update(id, { downloadAttempts: attempts, lastError: message, lastCheckedAt: now })
+      if (attempts >= 3) return await updateActiveVideoTask(id, { status: 'failed', error: message, lastCheckedAt: now })
+      return await updateActiveVideoTask(id, { downloadAttempts: attempts, lastError: message, lastCheckedAt: now })
     }
   })()
   videoRefreshInflight.set(id, promise)
@@ -1107,12 +1230,16 @@ async function pollActiveVideoTasks() {
   if (pollLoopRunning) return
   pollLoopRunning = true
   try {
-    const tasks = await taskStore.list()
-    for (const task of tasks.slice(0, 30)) {
-      if (isTerminalVideoStatus(task.status) || !task.providerTaskId) continue
-      if (Date.now() - (Number(task.lastCheckedAt) || 0) < VIDEO_POLL_MS - 500) continue
-      await refreshVideoTask(task).catch(() => {})
-    }
+    // Filter before slicing: finished tasks used to fill the 30-slot window and
+    // starve older active ones forever.
+    const tasks = (await taskStore.list())
+      .filter((task) => !isTerminalVideoStatus(task.status) && task.providerTaskId)
+      .sort((a, b) => (Number(a.lastCheckedAt) || 0) - (Number(b.lastCheckedAt) || 0))
+    const due = tasks
+      .filter((task) => Date.now() - (Number(task.lastCheckedAt) || 0) >= VIDEO_POLL_MS - 500)
+      .slice(0, 30)
+    // Refresh due tasks concurrently so one slow provider call cannot delay the rest.
+    await Promise.all(due.map((task) => refreshVideoTask(task).catch(() => {})))
   } catch {
     /* a polling hiccup must never break the host */
   } finally {
@@ -1704,8 +1831,11 @@ function registerRoutes(ctx) {
               if (total > limitBytes) {
                 failed = true
                 reject(new Error(`请求体超过 ${Math.round(limitBytes / 1048576)} MB 上限`))
+                // Drain the rest instead of destroying the socket, so the 400
+                // response can still reach the browser; chunks are no longer kept.
+                chunks.length = 0
                 try {
-                  request.destroy()
+                  request.resume()
                 } catch {
                   /* ignore */
                 }
@@ -1751,8 +1881,8 @@ function registerRoutes(ctx) {
           }
         }
         const guardedMutation = (handler) => (request, response) => {
-          if (request.method === 'POST' && browserSession(request) === false) {
-            json(response, 401, { ok: false, error: '这个改动必须来自 DSH 窗口本身' })
+          if (browserSession(request) === false) {
+            json(response, 401, { ok: false, error: '这个操作必须来自 DSH 窗口本身' })
             return
           }
           handler(request, response)
@@ -1802,7 +1932,7 @@ function registerRoutes(ctx) {
                 const credentials = Object.keys(readCredentials()).sort()
                 json(response, 200, {
                   ok: true,
-                  config,
+                  config: publicConfig(config),
                   providers: PROVIDERS,
                   credentials,
                   priceForModel: pickPrice(config.model, config),
@@ -1823,8 +1953,8 @@ function registerRoutes(ctx) {
                 return
               }
               const body = JSON.parse(await readBody(request))
-              const saved = await saveConfig(body?.config ?? {})
-              json(response, 200, { ok: true, config: saved })
+              const saved = await saveConfig(body?.config ?? {}, { clearApiKey: body?.clearApiKey === true })
+              json(response, 200, { ok: true, config: publicConfig(saved) })
             } catch (error) {
               json(response, 400, { ok: false, error: String(error?.message || error) })
             }
@@ -1842,7 +1972,15 @@ function registerRoutes(ctx) {
                 return
               }
               const body = JSON.parse(await readBody(request))
-              const config = body?.config ? { ...DEFAULT_CONFIG(), ...body.config } : await loadConfig()
+              const savedConfig = await loadConfig()
+              const config = body?.config
+                ? {
+                    ...savedConfig,
+                    ...body.config,
+                    // The form never receives the stored key; keep it when testing a saved config.
+                    apiKey: asString(body.config.apiKey).trim() || savedConfig.apiKey,
+                  }
+                : savedConfig
               const apiKey = asString(config.apiKey) || credentialValue(config.apiKeyEnv)
               if (apiKey === '') throw new Error(`找不到 API Key（${config.apiKeyEnv || '未指定'}），请填写`)
               const baseURL = asString(config.baseURL).replace(/\/+$/, '')
@@ -1891,6 +2029,16 @@ function registerRoutes(ctx) {
                 if (requestedPath !== '') {
                   const candidate = resolve(requestedPath)
                   if (!/\.(png|jpg|jpeg|webp)$/i.test(candidate)) throw new Error('bad image path')
+                  // Only the plugin's own image folder or an image already in the
+                  // asset library may be served; never an arbitrary host path.
+                  const insideImageDir = (() => {
+                    const rel = relative(resolve(IMAGE_DIR), candidate)
+                    return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
+                  })()
+                  const known = insideImageDir || (await assetStore.list({ includeDeleted: true })).some((asset) => {
+                    return typeof asset?.file === 'string' && resolve(asset.file).toLowerCase() === candidate.toLowerCase()
+                  })
+                  if (!known) throw new Error('image path not allowed')
                   file = candidate
                 } else if (/^[A-Za-z0-9._-]+\.(png|jpg|jpeg|webp)$/.test(name)) {
                   file = join(IMAGE_DIR, name)
@@ -1903,6 +2051,7 @@ function registerRoutes(ctx) {
                 const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : ext === 'webp' ? 'image/webp' : 'image/png'
                 response.writeHead(200, {
                   'content-type': mime,
+                  'x-content-type-options': 'nosniff',
                   'cache-control': 'private, max-age=86400',
                   'content-length': bytes.length,
                 })
@@ -2135,14 +2284,38 @@ function registerRoutes(ctx) {
                 json(response, 400, { ok: false, error: '只能永久删除回收站中的素材；请先移入回收站' })
                 return
               }
-              const removed = await assetStore.purge(ids)
+              const targets = allAssets.filter((asset) => wanted.has(asset.id) && asset.deletedAt > 0)
+              const remainingFiles = new Set(
+                allAssets
+                  .filter((asset) => !targets.some((target) => target.id === asset.id))
+                  .filter((asset) => typeof asset.file === 'string' && asset.file !== '')
+                  .map((asset) => resolve(asset.file).toLowerCase()),
+              )
+              let filesRemoved = 0
+              const filesFailed = []
+              // Delete the bytes before the record. If the OS refuses (file locked),
+              // the entry stays in the recycle bin so the user can retry instead of
+              // leaving an untracked file on disk.
+              for (const asset of targets) {
+                const key = typeof asset.file === 'string' && asset.file !== '' ? resolve(asset.file).toLowerCase() : ''
+                if (key !== '' && remainingFiles.has(key)) continue // another asset still uses this file
+                if (await assetStore.removeFile(asset)) filesRemoved += 1
+                else filesFailed.push(asset.id)
+              }
+              const removed = await assetStore.purge(targets.filter((asset) => !filesFailed.includes(asset.id)).map((asset) => asset.id))
+              if (filesFailed.length > 0) {
+                json(response, 409, {
+                  ok: false,
+                  error: `${filesFailed.length} 个文件被占用或无法删除，对应的素材仍保留在回收站。请关闭占用它的程序后重试`,
+                  changed: removed.length,
+                  filesRemoved,
+                  filesFailed,
+                })
+                return
+              }
               if (removed.length === 0) {
                 json(response, 404, { ok: false, error: '回收站中没有这些素材' })
                 return
-              }
-              let filesRemoved = 0
-              for (const asset of removed) {
-                if (await assetStore.removeFile(asset)) filesRemoved += 1
               }
               json(response, 200, { ok: true, changed: removed.length, filesRemoved })
             } catch (error) {
@@ -2368,11 +2541,17 @@ function registerRoutes(ctx) {
               const requestedKind = url.searchParams.get('kind') || 'image'
               const kind = requestedKind === 'video' || requestedKind === 'audio' ? requestedKind : 'image'
               const rawName = url.searchParams.get('name') || ''
-              const limitBytes = kind === 'video' ? MAX_UPLOAD_BYTES : kind === 'audio' ? 60 * 1024 * 1024 : 60 * 1024 * 1024
-              const buffer = await readRawBody(request, limitBytes)
+              const maxBytes = maxRefBytes(kind)
+              const buffer = await readRawBody(request, maxBytes)
               if (buffer.length === 0) throw new Error('上传的文件是空的')
-              let ext = extname(rawName).toLowerCase()
-              if (!/^\.[a-z0-9]{1,8}$/.test(ext)) ext = kind === 'video' ? '.mp4' : kind === 'audio' ? '.mp3' : '.png'
+              const sniffed = sniffReference(buffer)
+              if (sniffed === null) {
+                throw new Error(`无法识别这个文件的内容。${kindLabel(kind)}支持常见格式（图片 PNG / JPG / WebP / GIF，音频 MP3 / WAV / M4A / OGG / FLAC，视频 MP4 / WebM / MOV），请确认文件本身没有损坏或被改错扩展名`)
+              }
+              if (sniffed.kind !== kind) {
+                throw new Error(`文件内容是${kindLabel(sniffed.kind)}，但当前要上传的是${kindLabel(kind)}。请切换类型或换一个文件`)
+              }
+              const ext = sniffed.ext
               const displayName = basename(String(rawName).replace(/[\\/]/g, '_')).slice(0, 120) || 'upload' + ext
               await mkdir(UPLOAD_DIR, { recursive: true })
               const file = join(UPLOAD_DIR, makeId('up') + ext)
@@ -2522,19 +2701,21 @@ function registerRoutes(ctx) {
           }),
         }
 
-        /* ---- tasks: GET → recent video tasks (refreshes active ones) ---- */
+        /* ---- tasks: GET → recent video tasks; refresh runs in the background ---- */
         const tasksRoute = {
           kind: 'exact',
           path: SLOT_ROUTE + '/tasks',
           handler: (request, response) => {
             ;(async () => {
               try {
-                const list = await taskStore.list()
-                for (const task of list.slice(0, 12)) {
-                  if (isTerminalVideoStatus(task.status)) continue
-                  if (Date.now() - (Number(task.lastCheckedAt) || 0) < 2500) continue
-                  await refreshVideoTask(task).catch(() => {})
+                if (request.method !== 'GET') {
+                  json(response, 405, { ok: false, error: 'method not allowed' })
+                  return
                 }
+                // Never make the UI wait on provider polling or a slow video
+                // download. The shared poller filters active tasks first and
+                // de-duplicates refreshes, so calling it here is cheap.
+                void pollActiveVideoTasks()
                 const fresh = await taskStore.list()
                 json(response, 200, { ok: true, tasks: fresh.slice(0, 40).map(publicTask) })
               } catch (error) {
@@ -2583,7 +2764,18 @@ function registerRoutes(ctx) {
                 json(response, 200, { ok: false, error: '取消失败：' + message })
                 return
               }
-              const updated = await taskStore.update(id, { status: 'cancelled', error: '已取消', lastCheckedAt: Date.now() })
+              const updated = await taskStore.updateIf(id, activeTaskGuard, { status: 'cancelled', error: '已取消', lastCheckedAt: Date.now() })
+              if (!updated) {
+                // The task finished (or was deleted) while the upstream cancel
+                // request was in flight. Never overwrite that newer state.
+                const latest = await taskStore.get(id)
+                if (!latest) {
+                  json(response, 200, { ok: false, error: '任务已不存在' })
+                  return
+                }
+                json(response, 200, { ok: true, task: publicTask(latest) })
+                return
+              }
               json(response, 200, { ok: true, task: publicTask(updated) })
             } catch (error) {
               json(response, 200, { ok: false, error: String(error?.message || error) })
@@ -2714,11 +2906,34 @@ function registerRoutes(ctx) {
                 json(response, 405, { ok: false, error: 'method not allowed' })
                 return
               }
-              const removedAssets = await assetStore.purgeTrashed()
-              const removedTasks = await taskStore.purgeTrashed()
+              const allAssets = await assetStore.list({ includeDeleted: true })
+              const trashedAssets = allAssets.filter((asset) => asset.deletedAt > 0)
+              const remainingFiles = new Set(
+                allAssets
+                  .filter((asset) => !(asset.deletedAt > 0))
+                  .filter((asset) => typeof asset.file === 'string' && asset.file !== '')
+                  .map((asset) => resolve(asset.file).toLowerCase()),
+              )
               let filesRemoved = 0
-              for (const asset of removedAssets) {
+              const filesFailed = []
+              for (const asset of trashedAssets) {
+                const key = typeof asset.file === 'string' && asset.file !== '' ? resolve(asset.file).toLowerCase() : ''
+                if (key !== '' && remainingFiles.has(key)) continue
                 if (await assetStore.removeFile(asset)) filesRemoved += 1
+                else filesFailed.push(asset.id)
+              }
+              const removedAssets = await assetStore.purge(trashedAssets.filter((asset) => !filesFailed.includes(asset.id)).map((asset) => asset.id))
+              const removedTasks = await taskStore.purgeTrashed()
+              if (filesFailed.length > 0) {
+                json(response, 409, {
+                  ok: false,
+                  error: `${filesFailed.length} 个文件被占用或无法删除，对应的素材仍保留在回收站。请关闭占用它的程序后重试`,
+                  assets: removedAssets.length,
+                  tasks: removedTasks.length,
+                  filesRemoved,
+                  filesFailed,
+                })
+                return
               }
               json(response, 200, {
                 ok: true,
@@ -2814,10 +3029,25 @@ function registerRoutes(ctx) {
           ['remote-models', remoteModelsRoute],
         ]
         const registeredDisposers = []
+        // Media/file previews are fetched by <img>/<video> tags; everything else
+        // (config, assets, cost, models, tasks, mutations) needs the DSH session.
+        const previewRoutes = new Set(['image', 'media', 'upload-file'])
         const register = () => {
           for (const [label, route] of routes) {
             try {
-              const disposeRoute = scoped.webServer.register(route)
+              const guardedRoute = previewRoutes.has(label)
+                ? route
+                : {
+                    ...route,
+                    handler: (request, response) => {
+                      if (browserSession(request) === false) {
+                        json(response, 401, { ok: false, error: '这个操作必须来自 DSH 窗口本身' })
+                        return
+                      }
+                      return route.handler(request, response)
+                    },
+                  }
+              const disposeRoute = scoped.webServer.register(guardedRoute)
               if (typeof disposeRoute === 'function') registeredDisposers.push(disposeRoute)
             } catch (error) {
               log(label + ' route registration failed:', error)

@@ -18,6 +18,8 @@
     "cordis.patch.yml",
     "locale",
     "README.md",
+    "CHANGELOG.md",
+    "OPTIMIZATION.md",
     "LICENSE"
   ],
   "dsh": {
@@ -47,7 +49,7 @@
   },
   "scripts": {
     "check": "node --check index.js && node --check engine.js && node --check store.js && node --check client.js",
-    "test": "node test/settings.test.mjs && node test/tool-output.test.mjs && node test/tool-card.test.mjs && node test/display-mode.test.mjs && node --test test/engine.test.mjs test/workbench-api.test.mjs"
+    "test": "node test/settings.test.mjs && node test/tool-output.test.mjs && node test/tool-card.test.mjs && node test/display-mode.test.mjs && node --test test/engine.test.mjs test/store.test.mjs test/workbench-api.test.mjs test/workbench-client.test.mjs"
   },
   "keywords": [
     "dsh-plugin",

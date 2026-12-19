@@ -84,6 +84,7 @@ let videoPollCount = 0
 let nextVideoTask = { id: 'gw_test_1', status: 'queued' }
 let cancelRejected = false
 let newAssetId = ''
+let pollGate = null
 
 function jsonResponse(status, body) {
   return {
@@ -113,6 +114,7 @@ globalThis.fetch = async (input, init) => {
       if (cancelRejected) return jsonResponse(400, { error: { code: 'provider_unsupported', message: 'endpoint not supported by provider' } })
       return jsonResponse(200, { id: 'gw_test_1', status: 'cancelled' })
     }
+    if (pollGate) await pollGate.promise
     videoPollCount += 1
     if (videoPollCount < 1) return jsonResponse(200, { id: 'gw_test_1', status: 'running' })
     return jsonResponse(200, { id: 'gw_test_1', status: 'succeeded', content: { video_url: 'https://cdn.example.test/v.mp4' } })
@@ -211,6 +213,36 @@ test('POST /upload stores the bytes under the uploads dir', async () => {
   assert.equal(body.upload.mime, 'image/png')
 })
 
+test('POST /upload validates real file content, declared kind and size limit', async () => {
+  const spoofed = await originalFetch(base + '/dsh-image-gen/upload?name=evil.png&kind=image', { method: 'POST', body: Buffer.from('not really a png') })
+  const spoofedBody = await spoofed.json()
+  assert.equal(spoofed.status, 400)
+  assert.equal(spoofedBody.ok, false)
+  assert.match(spoofedBody.error, /无法识别这个文件的内容/)
+
+  const mismatched = await originalFetch(base + '/dsh-image-gen/upload?name=ref.mp4&kind=video', { method: 'POST', body: PNG_BYTES })
+  const mismatchedBody = await mismatched.json()
+  assert.equal(mismatched.status, 400)
+  assert.equal(mismatchedBody.ok, false)
+  assert.match(mismatchedBody.error, /文件内容是参考图.*当前要上传的是参考视频/)
+
+  const mp4 = Buffer.concat([Buffer.from([0x00, 0x00, 0x00, 0x18]), Buffer.from('ftypisom'), Buffer.from('video-bytes')])
+  const video = await originalFetch(base + '/dsh-image-gen/upload?name=clip.mov&kind=video', { method: 'POST', body: mp4 })
+  const videoBody = await video.json()
+  assert.equal(video.status, 200)
+  assert.equal(videoBody.ok, true)
+  assert.equal(videoBody.upload.mime, 'video/mp4', 'extension is canonicalized from sniffed content')
+  assert.ok(videoBody.upload.path.endsWith('.mp4'))
+
+  const oversized = Buffer.alloc(15 * 1024 * 1024 + 1)
+  PNG_BYTES.copy(oversized)
+  const tooBig = await originalFetch(base + '/dsh-image-gen/upload?name=big.png&kind=image', { method: 'POST', body: oversized })
+  const tooBigBody = await tooBig.json()
+  assert.equal(tooBig.status, 400)
+  assert.equal(tooBigBody.ok, false)
+  assert.match(tooBigBody.error, /超过 15 MB 上限/)
+})
+
 test('POST /generate t2i → asset is saved, listed and streamed with Range support', async () => {
   const generated = await postJson('/dsh-image-gen/generate', { mode: 't2i', prompt: '一只在窗台上的橘猫' })
   assert.equal(generated.body.ok, true, generated.body.error)
@@ -263,7 +295,8 @@ test('POST /generate i2i without any reference is rejected with ok:false', async
 })
 
 test('POST /generate v2v creates a task; /tasks polls it to succeeded and downloads the mp4', async () => {
-  const upload = await originalFetch(base + '/dsh-image-gen/upload?name=ref.mp4&kind=video', { method: 'POST', body: Buffer.from('fake-input-video') })
+  const MP4_HEADER = Buffer.concat([Buffer.from([0x00, 0x00, 0x00, 0x18]), Buffer.from('ftypisom'), Buffer.from('fake-input-video')])
+  const upload = await originalFetch(base + '/dsh-image-gen/upload?name=ref.mp4&kind=video', { method: 'POST', body: MP4_HEADER })
   const uploadBody = await upload.json()
   const before = providerCalls.length
   const generated = await postJson('/dsh-image-gen/generate', {
@@ -303,6 +336,40 @@ test('POST /generate v2v creates a task; /tasks polls it to succeeded and downlo
   assert.ok(assets.body.assets.some((item) => item.kind === 'video' && item.id === task.assetId && item.duration === 5))
 })
 
+test('GET /tasks responds immediately while the provider poll is slow, then refreshes in the background', async () => {
+  const generated = await postJson('/dsh-image-gen/generate', { mode: 't2v', prompt: '慢轮询测试' })
+  assert.equal(generated.body.ok, true, generated.body.error)
+  let release
+  const gate = new Promise((resolve) => {
+    release = resolve
+  })
+  pollGate = { promise: gate }
+  const timer = setTimeout(() => {
+    pollGate = null
+    release()
+  }, 800)
+  try {
+    const started = Date.now()
+    const listed = await getJson('/dsh-image-gen/tasks')
+    const elapsed = Date.now() - started
+    assert.ok(elapsed < 500, `GET /tasks waited ${elapsed}ms on the provider poll`)
+    assert.ok(listed.body.tasks.some((item) => item.id === generated.body.task.id))
+  } finally {
+    clearTimeout(timer)
+    pollGate = null
+    release()
+  }
+
+  let task = null
+  for (let i = 0; i < 30; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const listed = await getJson('/dsh-image-gen/tasks')
+    task = listed.body.tasks.find((item) => item.id === generated.body.task.id)
+    if (task && task.status === 'succeeded') break
+  }
+  assert.equal(task?.status, 'succeeded', task?.error)
+})
+
 test('POST /tasks/cancel cancels upstream; an unsupported DELETE is remembered on the task', async () => {
   const first = await postJson('/dsh-image-gen/generate', { mode: 't2v', prompt: '取消测试 A' })
   assert.equal(first.body.ok, true, first.body.error)
@@ -330,6 +397,36 @@ test('mutating routes reject requests that do not come from the DSH window', asy
   } finally {
     authenticated = true
   }
+})
+
+test('non-mutation GET routes also require the DSH window, while media previews stay public', async () => {
+  authenticated = false
+  try {
+    for (const path of ['/dsh-image-gen/config', '/dsh-image-gen/assets', '/dsh-image-gen/cost', '/dsh-image-gen/tasks', '/dsh-image-gen/recycle-bin']) {
+      const result = await getJson(path)
+      assert.equal(result.status, 401, path)
+      assert.equal(result.body.ok, false)
+      assert.match(result.body.error, /DSH 窗口/)
+    }
+    const preview = await originalFetch(base + '/dsh-image-gen/media?id=' + encodeURIComponent(newAssetId))
+    assert.equal(preview.status, 200, 'the browser can still show media in <img>/<video>')
+    assert.equal((await preview.arrayBuffer()).byteLength, PNG_BYTES.length)
+  } finally {
+    authenticated = true
+  }
+})
+
+test('GET /image refuses arbitrary host paths but serves images that are in the asset library', async () => {
+  const outside = join(testHome, 'outside.png')
+  writeFileSync(outside, PNG_BYTES)
+  const denied = await originalFetch(base + '/dsh-image-gen/image?path=' + encodeURIComponent(outside))
+  assert.equal(denied.status, 404)
+  const listed = await getJson('/dsh-image-gen/assets')
+  const asset = listed.body.assets.find((item) => item.id === newAssetId)
+  assert.ok(asset)
+  const allowed = await originalFetch(base + '/dsh-image-gen/image?path=' + encodeURIComponent(asset.file))
+  assert.equal(allowed.status, 200)
+  assert.equal((await allowed.arrayBuffer()).byteLength, PNG_BYTES.length)
 })
 
 test('list_media_assets returns both image and video assets and is not gated', async () => {
@@ -561,8 +658,13 @@ test('workbench output dir: POST /config persists outputDir, resolves paths, and
   assert.equal(saved.status, 200)
   assert.equal(saved.body.ok, true)
   assert.equal(saved.body.config.outputDir, customDir)
-  assert.equal(saved.body.config.apiKey, 'test-key')
+  assert.equal(saved.body.config.apiKey, '')
+  assert.equal(saved.body.config.hasApiKey, true)
   assert.equal(saved.body.config.model, 'doubao-seedream-5.5')
+  // Saving a config built from the GET response (no key echoed) must keep the stored key.
+  const onDisk = JSON.parse(readFileSync(join(dataDir, 'config.json'), 'utf8'))
+  assert.equal(onDisk.apiKey, 'test-key')
+  assert.equal(onDisk.outputDir, customDir)
 
   const custom = await getJson('/dsh-image-gen/config')
   assert.equal(custom.body.config.outputDir, customDir)
@@ -575,4 +677,56 @@ test('workbench output dir: POST /config persists outputDir, resolves paths, and
   assert.equal(defaulted.body.config.outputDir, '')
   const after = await getJson('/dsh-image-gen/config')
   assert.equal(after.body.paths.outputDir, after.body.paths.defaultOutputDir)
+})
+
+test('config never echoes the API key, blank saves keep it, explicit replace and clear work', async () => {
+  const configPath = join(dataDir, 'config.json')
+  const initial = await getJson('/dsh-image-gen/config')
+  assert.equal(initial.status, 200)
+  assert.equal(initial.body.config.apiKey, '')
+  assert.equal(initial.body.config.hasApiKey, true)
+  assert.equal(JSON.stringify(initial.body).includes('test-key'), false, 'no key material in the GET response')
+
+  const kept = await postJson('/dsh-image-gen/config', { config: { ...initial.body.config, apiKey: '' } })
+  assert.equal(kept.body.ok, true)
+  assert.equal(kept.body.config.hasApiKey, true)
+  assert.equal(kept.body.config.apiKey, '')
+  assert.equal(JSON.parse(readFileSync(configPath, 'utf8')).apiKey, 'test-key')
+
+  const masked = await postJson('/dsh-image-gen/config', { config: { ...initial.body.config, apiKey: '••••••••' } })
+  assert.equal(masked.body.ok, true)
+  assert.equal(JSON.parse(readFileSync(configPath, 'utf8')).apiKey, 'test-key', 'a masked placeholder never overwrites the key')
+
+  const replaced = await postJson('/dsh-image-gen/config', { config: { ...initial.body.config, apiKey: 'new-test-key' } })
+  assert.equal(replaced.body.ok, true)
+  assert.equal(replaced.body.config.hasApiKey, true)
+  assert.equal(replaced.body.config.apiKey, '')
+  assert.equal(JSON.parse(readFileSync(configPath, 'utf8')).apiKey, 'new-test-key')
+
+  const cleared = await postJson('/dsh-image-gen/config', { config: { ...replaced.body.config, apiKey: '' }, clearApiKey: true })
+  assert.equal(cleared.body.ok, true)
+  assert.equal(cleared.body.config.hasApiKey, false)
+  assert.equal(JSON.parse(readFileSync(configPath, 'utf8')).apiKey, '')
+})
+
+test('a damaged config file gives a clear error and can be replaced by saving a fresh config', async () => {
+  const configPath = join(dataDir, 'config.json')
+  const good = readFileSync(configPath, 'utf8')
+  writeFileSync(configPath, '{broken json')
+  const broken = await getJson('/dsh-image-gen/config')
+  assert.equal(broken.status, 400)
+  assert.equal(broken.body.ok, false)
+  assert.match(broken.body.error, /生图配置文件损坏/)
+  assert.match(broken.body.error, /设置 → 生图/)
+
+  const goodConfig = JSON.parse(good)
+  goodConfig.apiKey = 'test-key'
+  const repaired = await postJson('/dsh-image-gen/config', { config: goodConfig })
+  assert.equal(repaired.status, 200)
+  assert.equal(repaired.body.ok, true)
+  assert.equal(repaired.body.config.hasApiKey, true)
+  assert.equal(JSON.parse(readFileSync(configPath, 'utf8')).apiKey, 'test-key')
+  const after = await getJson('/dsh-image-gen/config')
+  assert.equal(after.status, 200)
+  assert.equal(after.body.ok, true)
 })

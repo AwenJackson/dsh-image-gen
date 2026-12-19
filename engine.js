@@ -31,6 +31,33 @@ function parseJson(text) {
   }
 }
 
+/** Per-call timeout budgets (ms). Callers may override with options.timeoutMs. */
+const TIMEOUTS = {
+  imageRequest: 180000,
+  imageDownload: 60000,
+  videoCreate: 60000,
+  videoFetch: 30000,
+  videoCancel: 30000,
+  videoDownload: 300000,
+}
+
+function signalFor(timeoutMs, external) {
+  const ms = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 0
+  const timeout = ms > 0 && typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(ms) : null
+  if (timeout && external && typeof AbortSignal.any === 'function') return AbortSignal.any([timeout, external])
+  return timeout || external || undefined
+}
+
+async function fetchOrThrow(fetchImpl, url, init, label) {
+  try {
+    return await fetchImpl(url, init)
+  } catch (error) {
+    if (error?.name === 'TimeoutError') throw new MediaApiError(`${label}超时，请检查网络或稍后重试`)
+    if (error?.name === 'AbortError') throw new MediaApiError(`${label}已取消`)
+    throw error
+  }
+}
+
 function errorTextOf(json, text, status) {
   const message = json?.error?.message || json?.message || (typeof json?.error === 'string' ? json.error : '') || text.slice(0, 400) || `HTTP ${status}`
   const code = typeof json?.error?.code === 'string' ? json.error.code : json?.error?.code ? String(json.error.code) : ''
@@ -67,15 +94,17 @@ export async function requestImage(config, prompt, size, model, options = {}) {
   else if (references.length > 1) body.image = references
   if (options.outputFormat === 'png' || options.outputFormat === 'jpeg') body.output_format = options.outputFormat
 
+  const signal = signalFor(options.timeoutMs ?? TIMEOUTS.imageRequest, options.signal)
   const send = async (payload) => {
-    const response = await fetchImpl(url, {
+    const response = await fetchOrThrow(fetchImpl, url, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         authorization: 'Bearer ' + apiKey,
       },
       body: JSON.stringify(payload),
-    })
+      signal,
+    }, '生图请求')
     const text = await response.text()
     return { response, text, json: parseJson(text) }
   }
@@ -106,7 +135,9 @@ export async function requestImage(config, prompt, size, model, options = {}) {
   if (typeof item.b64_json === 'string' && item.b64_json !== '') {
     bytes = Buffer.from(item.b64_json, 'base64')
   } else if (typeof item.url === 'string' && item.url !== '') {
-    const fetched = await fetchImpl(item.url)
+    const fetched = await fetchOrThrow(fetchImpl, item.url, {
+      signal: signalFor(options.downloadTimeoutMs ?? TIMEOUTS.imageDownload),
+    }, '下载生成的图片')
     if (!fetched.ok) throw new MediaApiError(`下载生成的图片失败（HTTP ${fetched.status}）`, { status: fetched.status })
     bytes = Buffer.from(await fetched.arrayBuffer())
   }
@@ -253,11 +284,12 @@ export async function createVideoTask(options = {}) {
   if (typeof options.duration === 'number' && Number.isFinite(options.duration)) body.duration = options.duration
   if (options.generateAudio === true) body.generate_audio = true
   if (options.watermark !== undefined) body.watermark = options.watermark === true
-  const response = await fetchImpl(endpoint, {
+  const response = await fetchOrThrow(fetchImpl, endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: 'Bearer ' + apiKey },
     body: JSON.stringify(body),
-  })
+    signal: signalFor(options.timeoutMs ?? TIMEOUTS.videoCreate, options.signal),
+  }, '创建视频任务')
   const text = await response.text()
   const json = parseJson(text)
   if (!response.ok) {
@@ -277,10 +309,11 @@ export async function fetchVideoTask(options = {}) {
   const taskId = String(options.taskId ?? '')
   if (taskId === '') throw new MediaApiError('缺少视频任务 id')
   const endpoint = tasksEndpoint(baseURL) + '/' + encodeURIComponent(taskId)
-  const response = await fetchImpl(endpoint, {
+  const response = await fetchOrThrow(fetchImpl, endpoint, {
     method: 'GET',
     headers: { authorization: 'Bearer ' + apiKey },
-  })
+    signal: signalFor(options.timeoutMs ?? TIMEOUTS.videoFetch, options.signal),
+  }, '查询视频任务')
   const text = await response.text()
   const json = parseJson(text)
   if (!response.ok) {
@@ -297,7 +330,11 @@ export async function cancelVideoTask(options = {}) {
   const taskId = String(options.taskId ?? '')
   if (taskId === '') throw new MediaApiError('缺少视频任务 id')
   const endpoint = tasksEndpoint(baseURL) + '/' + encodeURIComponent(taskId)
-  const response = await fetchImpl(endpoint, { method: 'DELETE', headers: { authorization: 'Bearer ' + apiKey } })
+  const response = await fetchOrThrow(fetchImpl, endpoint, {
+    method: 'DELETE',
+    headers: { authorization: 'Bearer ' + apiKey },
+    signal: signalFor(options.timeoutMs ?? TIMEOUTS.videoCancel, options.signal),
+  }, '取消视频任务')
   const text = await response.text()
   const json = parseJson(text)
   if (!response.ok) {
@@ -311,11 +348,44 @@ export async function cancelVideoTask(options = {}) {
 export async function downloadVideo(url, options = {}) {
   const fetchImpl = options.fetchImpl || globalThis.fetch
   const maxBytes = typeof options.maxBytes === 'number' ? options.maxBytes : 500 * 1024 * 1024
-  const response = await fetchImpl(url)
+  const response = await fetchOrThrow(fetchImpl, url, {
+    signal: signalFor(options.timeoutMs ?? TIMEOUTS.videoDownload, options.signal),
+  }, '下载生成的视频')
   if (!response.ok) throw new MediaApiError(`下载生成的视频失败（HTTP ${response.status}）`, { status: response.status })
-  const buffer = Buffer.from(await response.arrayBuffer())
+  const declared = Number(response.headers?.get?.('content-length') || 0)
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    try { await response.body?.cancel?.() } catch { /* body already closed */ }
+    throw new MediaApiError('生成的视频超过大小上限')
+  }
+  const reader = response.body && typeof response.body.getReader === 'function' ? response.body.getReader() : null
+  let buffer
+  if (reader) {
+    const chunks = []
+    let total = 0
+    try {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        if (!value || value.byteLength === 0) continue
+        total += value.byteLength
+        if (total > maxBytes) {
+          try { await reader.cancel() } catch { /* stream already closed */ }
+          throw new MediaApiError('生成的视频超过大小上限')
+        }
+        chunks.push(value)
+      }
+    } catch (error) {
+      if (error instanceof MediaApiError) throw error
+      if (error?.name === 'TimeoutError' || error?.name === 'AbortError') throw new MediaApiError('下载生成的视频超时，请稍后重试')
+      throw error
+    }
+    buffer = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)), total)
+  } else {
+    // Minimal fetch doubles in tests may expose only arrayBuffer().
+    buffer = Buffer.from(await response.arrayBuffer())
+    if (buffer.length > maxBytes) throw new MediaApiError('生成的视频超过大小上限')
+  }
   if (buffer.length === 0) throw new MediaApiError('生成的视频为空')
-  if (buffer.length > maxBytes) throw new MediaApiError('生成的视频超过大小上限')
   const contentType = String(response.headers?.get?.('content-type') || '').toLowerCase()
   let ext = 'mp4'
   if (contentType.includes('webm')) ext = 'webm'
