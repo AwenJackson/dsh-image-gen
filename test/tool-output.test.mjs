@@ -1,6 +1,29 @@
 // Offline smoke test: verifies generate_image emits a DSH-shaped image block
 // ({ type:'image', attachment }) and never the old inline base64 `source` shape.
-import { apply } from '../index.js'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+// Keep the real plugin data directory untouched: Data dirs are resolved when
+// index.js is imported, so DSH_HOME has to be set before the dynamic import.
+const testHome = mkdtempSync(join(tmpdir(), 'dsh-img-tool-output-'))
+process.env.DSH_HOME = testHome
+const testDataDir = join(testHome, 'plugin-data', 'dsh-image-gen')
+mkdirSync(testDataDir, { recursive: true })
+writeFileSync(
+  join(testDataDir, 'config.json'),
+  JSON.stringify({
+    provider: 'modelgo',
+    baseURL: 'https://example.invalid/v1',
+    model: 'doubao-seedream-5.5',
+    apiKey: 'test-key',
+    size: '1024x1024',
+    pricePerImage: 0.2,
+    removeWatermark: true,
+    displayMode: 'both',
+  }),
+)
+const { apply } = await import('../index.js')
 
 const PNG_1x1 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
@@ -25,7 +48,7 @@ const attachments = {
 const scoped = {
   tools: {
     register(definition) {
-      captured = definition
+      if (definition?.name === 'generate_image') captured = definition
       return () => {}
     },
     guard() {},
@@ -110,6 +133,9 @@ try {
   console.log('THREW', error)
 } finally {
   globalThis.fetch = originalFetch
+  try {
+    rmSync(testHome, { recursive: true, force: true })
+  } catch {}
 }
 
 console.log(failures.length === 0 ? '\nALL PASS' : '\nFAILURES: ' + failures.length)

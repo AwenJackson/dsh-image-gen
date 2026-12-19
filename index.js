@@ -10,11 +10,25 @@
  * broken session.
  */
 
-import { appendFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
-import { readFileSync } from 'node:fs'
+import { appendFile, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
+import { createReadStream, readFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { createAssetStore, createTaskStore, makeId } from './store.js'
+import {
+  createVideoTask,
+  fetchVideoTask,
+  cancelVideoTask,
+  downloadVideo,
+  buildVideoContent,
+  interpretVideoTask,
+  isTerminalVideoStatus,
+  isVideoModelName,
+  requestImage,
+  sniffImageType,
+} from './engine.js'
 
 export const name = 'image-gen'
 
@@ -31,11 +45,23 @@ function dshHome() {
 
 const DATA_DIR = join(dshHome(), 'plugin-data', PACKAGE_ID)
 const IMAGE_DIR = join(DATA_DIR, 'images')
+const MEDIA_DIR = join(DATA_DIR, 'media')
+const UPLOAD_DIR = join(DATA_DIR, 'uploads')
 const CONFIG_FILE = join(DATA_DIR, 'config.json')
 const CRED_FILE = join(dshHome(), '.credentials.yaml')
 const IMAGE_URL_PREFIX = SLOT_ROUTE + '/image'
+const MEDIA_URL_PREFIX = SLOT_ROUTE + '/media'
 const MAX_IMAGE_BYTES = 40 * 1024 * 1024
 const MAX_GRANT_ENTRIES = 2000
+const MAX_IMAGE_REFS = 8
+const MAX_IMAGE_REF_BYTES = 15 * 1024 * 1024
+const MAX_VIDEO_REF_BYTES = 16 * 1024 * 1024
+const MAX_AUDIO_REF_BYTES = 8 * 1024 * 1024
+const MAX_INLINE_REQUEST_BYTES = 30 * 1024 * 1024
+const MAX_UPLOAD_BYTES = 200 * 1024 * 1024
+const VIDEO_POLL_MS = 5000
+const VIDEO_TASK_TIMEOUT_MS = 20 * 60 * 1000
+const GUARDED_TOOLS = new Set(['generate_image', 'generate_video'])
 
 /** Provider templates. Selecting one fills baseURL/model/apiKeyEnv in the settings page. */
 const PROVIDERS = {
@@ -43,24 +69,28 @@ const PROVIDERS = {
     label: 'ModelGo（开箱即用）',
     baseURL: 'https://api.modelgo.ai/v1',
     model: 'doubao-seedream-5.0-flash',
+    videoModel: 'doubao-seedance-2.0-fast',
     apiKeyEnv: 'MODE_GO_API_KEY',
   },
   huoshan: {
     label: '火山 Seedream（需先在方舟控制台开通模型）',
     baseURL: 'https://ark.cn-beijing.volces.com/api/v3',
     model: 'doubao-seedream-5-5-261028',
+    videoModel: '',
     apiKeyEnv: 'HUOSHAN_API_KEY',
   },
   openai: {
     label: 'OpenAI',
     baseURL: 'https://api.openai.com/v1',
     model: 'gpt-image-2',
+    videoModel: '',
     apiKeyEnv: 'OPENAI_API_KEY',
   },
   custom: {
     label: '自定义',
     baseURL: '',
     model: '',
+    videoModel: '',
     apiKeyEnv: '',
   },
 }
@@ -69,12 +99,17 @@ const DEFAULT_CONFIG = () => ({
   provider: 'modelgo',
   baseURL: PROVIDERS.modelgo.baseURL,
   model: PROVIDERS.modelgo.model,
+  videoModel: PROVIDERS.modelgo.videoModel,
   apiKeyEnv: PROVIDERS.modelgo.apiKeyEnv,
   apiKey: '',
   size: '1024x1024',
   pricePerImage: 0.2,
   removeWatermark: true,
   displayMode: 'both',
+  videoResolution: '720p',
+  videoDuration: 5,
+  videoRatio: '16:9',
+  outputDir: '',
 })
 
 /** 成图显示位置：both=会话正文+工具卡片，conversation=仅正文，thinking=仅工具卡片，none=只留悬停预览。 */
@@ -139,12 +174,17 @@ async function loadConfig() {
       provider: asString(parsed?.provider, defaults.provider),
       baseURL: asString(parsed?.baseURL, defaults.baseURL),
       model: asString(parsed?.model, defaults.model),
+      videoModel: asString(parsed?.videoModel, defaults.videoModel) || defaults.videoModel,
       apiKeyEnv: asString(parsed?.apiKeyEnv, defaults.apiKeyEnv),
       apiKey: asString(parsed?.apiKey, defaults.apiKey),
       size: asString(parsed?.size, defaults.size),
       pricePerImage: normalizePrice(parsed?.pricePerImage, defaults.pricePerImage),
       removeWatermark: parsed?.removeWatermark !== false,
       displayMode: normalizeDisplayMode(parsed?.displayMode),
+      videoResolution: asString(parsed?.videoResolution, defaults.videoResolution) || defaults.videoResolution,
+      videoDuration: normalizeDuration(parsed?.videoDuration, defaults.videoDuration),
+      videoRatio: asString(parsed?.videoRatio, defaults.videoRatio).trim() || defaults.videoRatio,
+      outputDir: asString(parsed?.outputDir, defaults.outputDir).trim(),
     }
   } catch {
     return DEFAULT_CONFIG()
@@ -154,6 +194,14 @@ async function loadConfig() {
 function normalizePrice(value, fallback = 0.2) {
   const n = Number(value)
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : fallback
+}
+
+function normalizeDuration(value, fallback = 5) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return fallback
+  const rounded = Math.round(n)
+  if (rounded < 1) return fallback
+  return Math.min(rounded, 60)
 }
 
 function normalizeDisplayMode(value) {
@@ -166,12 +214,17 @@ async function saveConfig(next) {
     provider: PROVIDERS[next?.provider] ? next.provider : defaults.provider,
     baseURL: asString(next?.baseURL, defaults.baseURL).trim(),
     model: asString(next?.model, defaults.model).trim(),
+    videoModel: asString(next?.videoModel, defaults.videoModel).trim(),
     apiKeyEnv: asString(next?.apiKeyEnv, defaults.apiKeyEnv).trim(),
     apiKey: asString(next?.apiKey, '').trim(),
     size: asString(next?.size, defaults.size).trim() || defaults.size,
     pricePerImage: normalizePrice(next?.pricePerImage, defaults.pricePerImage),
     removeWatermark: next?.removeWatermark !== false,
     displayMode: normalizeDisplayMode(next?.displayMode),
+    videoResolution: asString(next?.videoResolution, defaults.videoResolution).trim() || defaults.videoResolution,
+    videoDuration: normalizeDuration(next?.videoDuration, defaults.videoDuration),
+    videoRatio: asString(next?.videoRatio, defaults.videoRatio).trim() || defaults.videoRatio,
+    outputDir: asString(next?.outputDir, defaults.outputDir).trim(),
   }
   if (clean.baseURL === '') throw new Error('baseURL 不能为空')
   if (clean.model === '') throw new Error('模型名不能为空')
@@ -219,89 +272,37 @@ function grantedForAgent(agent) {
  * 服务端不支持该参数时自动去掉重试一次，不会因为多传参数而失败。
  */
 async function callImages(config, prompt, size, model, options = {}) {
-  const baseURL = asString(config.baseURL).replace(/\/+$/, '')
-  if (baseURL === '') throw new Error('尚未配置生图 API 地址，请到「设置 → 生图」里填写')
   const apiKey = asString(config.apiKey) || credentialValue(config.apiKeyEnv)
   if (apiKey === '') {
     throw new Error(
       `找不到 API Key：设置页的 Key 为空，凭据文件里也没有 ${config.apiKeyEnv || '（未指定变量名）'}。请到「设置 → 生图」填写，或先在「设置 → 模型」里配好对应的 Key。`,
     )
   }
-  const url = baseURL + '/images/generations'
-  const removeWatermark = options.removeWatermark !== undefined ? options.removeWatermark === true : config.removeWatermark !== false
-  const body = {
-    model: model || config.model,
+  const result = await requestImage(
+    {
+      baseURL: config.baseURL,
+      apiKey,
+      apiKeyEnv: config.apiKeyEnv,
+      model: config.model,
+      size: config.size,
+      removeWatermark: config.removeWatermark,
+    },
     prompt,
-    n: 1,
-    size: size || config.size || '1024x1024',
-    response_format: 'b64_json',
-    watermark: !removeWatermark,
-  }
-  const send = async (payload) => {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: 'Bearer ' + apiKey,
-      },
-      body: JSON.stringify(payload),
-    })
-    const text = await response.text()
-    let json = null
-    try {
-      json = JSON.parse(text)
-    } catch {
-      json = null
-    }
-    return { response, text, json }
-  }
-  let attempt = await send(body)
-  // 有些服务商不认识 watermark 参数会 400；去掉它再试一次，不影响出图。
-  if (!attempt.response.ok && /watermark|unknown|unexpected|invalid\s*(param|field|argument)|extra\s*(param|field)/i.test(attempt.text)) {
-    const retryBody = { ...body }
-    delete retryBody.watermark
-    attempt = await send(retryBody)
-  }
-  const { response, text, json } = attempt
-  if (!response.ok) {
-    const message = json?.error?.message || json?.message || text.slice(0, 400) || `HTTP ${response.status}`
-    const code = json?.error?.code || ''
-    const hint =
-      code === 'ModelNotOpen' || /ModelNotOpen|not activated/i.test(message)
-        ? '（火山账号还没开通这个模型：去火山方舟控制台「模型广场」开通/授权后重试，或改用 ModelGo）'
-        : ''
-    throw new Error(`生图 API 调用失败（HTTP ${response.status}）：${message}${hint}`)
-  }
-  const item = json?.data?.[0]
-  if (!item) throw new Error('生图 API 没有返回 data[0]')
-  let bytes = null
-  if (typeof item.b64_json === 'string' && item.b64_json !== '') {
-    bytes = Buffer.from(item.b64_json, 'base64')
-  } else if (typeof item.url === 'string' && item.url !== '') {
-    const fetched = await fetch(item.url)
-    if (!fetched.ok) throw new Error(`下载生成的图片失败（HTTP ${fetched.status}）`)
-    bytes = Buffer.from(await fetched.arrayBuffer())
-  }
-  if (!bytes || bytes.length === 0) throw new Error('生图 API 返回里没有图片数据')
-  if (bytes.length > MAX_IMAGE_BYTES) throw new Error('生成的图片超过 40MB 上限')
-  return bytes
+    size,
+    model,
+    options,
+  )
+  return result.bytes
 }
 
-function sniffImageType(bytes) {
-  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
-    return { ext: 'png', mime: 'image/png' }
+function resolveApiKey(config) {
+  const apiKey = asString(config.apiKey) || credentialValue(config.apiKeyEnv)
+  if (apiKey === '') {
+    throw new Error(
+      `找不到 API Key：设置页的 Key 为空，凭据文件里也没有 ${config.apiKeyEnv || '（未指定变量名）'}。请到「设置 → 生图」填写，或先在「设置 → 模型」里配好对应的 Key。`,
+    )
   }
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return { ext: 'jpg', mime: 'image/jpeg' }
-  }
-  if (
-    bytes.length >= 12 &&
-    bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
-    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
-  ) {
-    return { ext: 'webp', mime: 'image/webp' }
-  }
-  return { ext: 'png', mime: 'image/png' }
+  return apiKey
 }
 
 /* ------------------------------------------------------------------------- *
@@ -310,6 +311,18 @@ function sniffImageType(bytes) {
 
 const USAGE_FILE = join(DATA_DIR, 'usage.jsonl')
 const DEFAULT_IMAGE_DIR = 'dsh-images'
+
+const assetStore = createAssetStore({ dataDir: DATA_DIR, usageFile: USAGE_FILE })
+const taskStore = createTaskStore({ dataDir: DATA_DIR })
+
+/** Workbench output directory: config.outputDir (supports ~) or DATA_DIR/media. */
+function resolveWorkbenchDir(config) {
+  const raw = asString(config?.outputDir).trim()
+  if (raw === '') return MEDIA_DIR
+  if (raw === '~' || raw === '~\\' || raw === '~/') return homedir()
+  if (raw.startsWith('~/') || raw.startsWith('~\\')) return join(homedir(), raw.slice(2))
+  return isAbsolute(raw) ? raw : join(homedir(), raw)
+}
 
 /**
  * Decide where a generated image goes. `requested` is what the model passed
@@ -353,13 +366,29 @@ async function readUsage() {
 }
 
 function summarize(entries) {
-  const out = { count: 0, cost: 0 }
+  const out = { count: 0, cost: 0, videoCount: 0, videoCost: 0 }
   for (const entry of entries) {
+    if (entry?.kind === 'video') {
+      out.videoCount += 1
+      out.videoCost += Number(entry?.cost) || 0
+      continue
+    }
     out.count += 1
     out.cost += Number(entry?.cost) || 0
   }
   out.cost = Math.round(out.cost * 100) / 100
+  out.videoCost = Math.round(out.videoCost * 100) / 100
   return out
+}
+
+function assetUrl(asset) {
+  return MEDIA_URL_PREFIX + '?id=' + encodeURIComponent(asset?.id || '')
+}
+
+/** Asset shape sent to the workbench: stored record + a ready-to-use URL. */
+function publicAsset(asset) {
+  if (!asset || typeof asset !== 'object') return asset
+  return { ...asset, url: assetUrl(asset) }
 }
 
 /* ------------------------------------------------------------------------- *
@@ -661,6 +690,413 @@ function listModelIds(provider) {
 }
 
 /* ------------------------------------------------------------------------- *
+ * media inputs: local files / asset ids / URLs → provider-ready references
+ * ------------------------------------------------------------------------- */
+
+function arrayOf(value) {
+  if (Array.isArray(value)) return value
+  if (typeof value === 'string' && value.trim() !== '') return [value]
+  return []
+}
+
+function mimeForKind(file, kind, bytes) {
+  const ext = extname(String(file || '')).toLowerCase()
+  if (kind === 'image') return sniffImageType(bytes).mime
+  if (kind === 'video') {
+    if (ext === '.webm') return 'video/webm'
+    if (ext === '.mov') return 'video/quicktime'
+    if (ext === '.m4v') return 'video/x-m4v'
+    if (ext === '.avi') return 'video/x-msvideo'
+    return 'video/mp4'
+  }
+  if (ext === '.wav') return 'audio/wav'
+  if (ext === '.m4a') return 'audio/mp4'
+  if (ext === '.ogg' || ext === '.oga') return 'audio/ogg'
+  if (ext === '.flac') return 'audio/flac'
+  if (ext === '.aac') return 'audio/aac'
+  return 'audio/mpeg'
+}
+
+function kindLabel(kind) {
+  return kind === 'image' ? '参考图' : kind === 'video' ? '参考视频' : '参考音频'
+}
+
+function maxRefBytes(kind) {
+  return kind === 'video' ? MAX_VIDEO_REF_BYTES : kind === 'audio' ? MAX_AUDIO_REF_BYTES : MAX_IMAGE_REF_BYTES
+}
+
+/**
+ * Turn a reference descriptor into a URL the provider can read.
+ * Accepts: 'https://…' | 'data:…' | 'asset:<id>' | '<asset id>' | local path
+ *       or { assetId } | { url } | { path } | { dataUrl }.
+ * Local files become data URLs (they travel inside the request body).
+ */
+async function resolveReference(input, kind, options = {}) {
+  const cwd = typeof options.cwd === 'string' ? options.cwd : ''
+  const maxBytes = maxRefBytes(kind)
+  const label = kindLabel(kind)
+
+  const fromFile = async (file, asset) => {
+    const abs = isAbsolute(file) ? file : join(cwd !== '' ? cwd : process.cwd(), file)
+    const info = await stat(abs).catch(() => null)
+    if (!info || !info.isFile()) throw new Error(`${label}文件不存在：${file}`)
+    if (info.size > maxBytes) {
+      throw new Error(`${label}「${basename(abs)}」太大（${(info.size / 1048576).toFixed(1)} MB，上限 ${Math.round(maxBytes / 1048576)} MB）`)
+    }
+    const bytes = await readFile(abs)
+    const mime = mimeForKind(abs, kind, bytes)
+    return {
+      url: `data:${mime};base64,${bytes.toString('base64')}`,
+      name: basename(abs),
+      assetId: asset?.id || '',
+      localPath: abs,
+      kind,
+    }
+  }
+
+  const fromAsset = async (id) => {
+    const asset = await assetStore.get(id)
+    if (!asset) throw new Error(`找不到资产：${id}`)
+    if (asset.kind !== kind) {
+      throw new Error(`资产「${asset.name || id}」是${asset.kind === 'video' ? '视频' : '图片'}，不能当作${label}`)
+    }
+    return fromFile(asset.file, asset)
+  }
+
+  if (input && typeof input === 'object') {
+    if (typeof input.assetId === 'string' && input.assetId !== '') return fromAsset(input.assetId)
+    if (typeof input.url === 'string' && /^https?:\/\//i.test(input.url)) return { url: input.url, name: input.name || input.url, assetId: '', kind }
+    if (typeof input.dataUrl === 'string' && input.dataUrl.startsWith('data:')) return { url: input.dataUrl, name: input.name || 'data-url', assetId: '', kind }
+    if (typeof input.path === 'string' && input.path !== '') return fromFile(input.path, null)
+    throw new Error(`${label}格式不对：需要 { assetId }、{ path }、{ url } 或字符串`)
+  }
+  if (typeof input !== 'string' || input.trim() === '') throw new Error(`${label}为空`)
+  const text = input.trim()
+  if (/^https?:\/\//i.test(text)) return { url: text, name: text, assetId: '', kind }
+  if (text.startsWith('data:')) return { url: text, name: 'data-url', assetId: '', kind }
+  const assetId = text.startsWith('asset:') ? text.slice(6) : text
+  const asset = await assetStore.get(assetId)
+  if (asset) return fromAsset(asset.id)
+  return fromFile(text, null)
+}
+
+function assertInlineBudget(refs) {
+  let total = 0
+  for (const ref of refs) total += typeof ref === 'string' ? ref.length : ref?.url?.length || 0
+  if (total > MAX_INLINE_REQUEST_BYTES) {
+    throw new Error(
+      `参考素材合计约 ${(total / 1048576).toFixed(1)} MB（base64 编码后），超过单次请求 30MB 的预算。请压缩素材（本地视频建议 ≤14MB）或改用公网 URL。`,
+    )
+  }
+}
+
+/* ------------------------------------------------------------------------- *
+ * shared generation runners
+ * ------------------------------------------------------------------------- */
+
+async function runImageGeneration(options) {
+  const config = options.config
+  const prompt = typeof options.prompt === 'string' ? options.prompt.trim() : ''
+  if (prompt === '') throw new Error('prompt 不能为空')
+  const rawRefs = Array.isArray(options.references) ? options.references.filter((item) => item !== null && item !== undefined && item !== '') : []
+  if (rawRefs.length > MAX_IMAGE_REFS) throw new Error(`参考图最多 ${MAX_IMAGE_REFS} 张（收到 ${rawRefs.length} 张）`)
+  const references = []
+  for (const item of rawRefs) references.push(await resolveReference(item, 'image', { cwd: options.cwd || '' }))
+  assertInlineBudget(references)
+  const size = options.size || config.size
+  const model = options.model || config.model
+  const removeWatermark = options.removeWatermark !== undefined ? options.removeWatermark === true : config.removeWatermark !== false
+  const bytes = await callImages(config, prompt, size, model, { removeWatermark, references: references.map((ref) => ref.url) })
+  const sniffed = sniffImageType(bytes)
+  await mkdir(options.dir, { recursive: true })
+  const fileName = `img-${Date.now()}-${randomUUID().slice(0, 8)}.${sniffed.ext}`
+  const file = join(options.dir, fileName)
+  await writeFile(file, bytes)
+  const priceInfo = pickPrice(model, config)
+  const pricePerImage =
+    priceInfo.billing === 'per-image' && typeof priceInfo.price === 'number'
+      ? priceInfo.price
+      : normalizePrice(priceInfo.fallbackPerImage ?? config.pricePerImage, 0.2)
+  const cost = priceInfo.billing === 'per-image' ? Math.round(pricePerImage * 100) / 100 : 0
+  const mode = references.length > 0 ? 'i2i' : 't2i'
+  const now = Date.now()
+  const asset = await assetStore.add({
+    kind: 'image',
+    file,
+    name: fileName,
+    prompt,
+    mode,
+    model,
+    provider: config.provider,
+    size,
+    createdAt: now,
+    cost,
+    billing: priceInfo.billing,
+    pricePerImage,
+    sessionId: options.sessionId || '',
+    source: options.source || 'chat',
+    bytes: bytes.length,
+    refs: references.map((ref) => ({ kind: 'image', role: 'reference_image', assetId: ref.assetId || '', name: ref.name || '' })),
+  })
+  await appendUsage({
+    ts: now,
+    sessionId: options.sessionId || null,
+    kind: 'image',
+    mode,
+    provider: config.provider,
+    model,
+    size,
+    billing: priceInfo.billing,
+    pricePerImage: priceInfo.billing === 'per-image' ? pricePerImage : 0,
+    cost,
+    file,
+    prompt,
+    assetId: asset.id,
+  })
+  if (references.length > 0) {
+    try {
+      await mkdir(join(DATA_DIR, 'refs'), { recursive: true })
+    } catch {
+      /* reference cache directory is optional */
+    }
+  }
+  return { asset, bytes, sniffed, file, fileName, priceInfo, pricePerImage, cost, mode, references }
+}
+
+/** Classify + resolve every video input (first/last frame, reference images/video/audio). */
+async function prepareVideoRequest(options) {
+  const prompt = typeof options.prompt === 'string' ? options.prompt.trim() : ''
+  const cwd = typeof options.cwd === 'string' ? options.cwd : ''
+  const images = []
+  const refs = []
+  const pushImage = async (input, role) => {
+    const ref = await resolveReference(input, 'image', { cwd })
+    images.push({ role, url: ref.url })
+    refs.push({ kind: 'image', role, name: ref.name || '', assetId: ref.assetId || '' })
+  }
+  const first = arrayOf(options.firstFrame)[0]
+  const last = arrayOf(options.lastFrame)[0]
+  if (first) await pushImage(first, 'first_frame')
+  if (last) await pushImage(last, 'last_frame')
+  for (const item of arrayOf(options.referenceImages)) await pushImage(item, 'reference_image')
+
+  let video = null
+  if (options.referenceVideo !== undefined && options.referenceVideo !== null && options.referenceVideo !== '') {
+    video = await resolveReference(options.referenceVideo, 'video', { cwd })
+    refs.push({ kind: 'video', role: 'reference_video', name: video.name || '', assetId: video.assetId || '' })
+  }
+  let audio = null
+  if (options.referenceAudio !== undefined && options.referenceAudio !== null && options.referenceAudio !== '') {
+    audio = await resolveReference(options.referenceAudio, 'audio', { cwd })
+    refs.push({ kind: 'audio', role: 'reference_audio', name: audio.name || '', assetId: audio.assetId || '' })
+  }
+  if (prompt === '' && images.length === 0 && video === null && audio === null) {
+    throw new Error('prompt 为空：文生视频需要描述；图生视频 / 视频生视频至少给一个参考素材。')
+  }
+  let mode = 't2v'
+  if (video !== null) mode = 'v2v'
+  else if (first !== undefined || last !== undefined || images.length > 0) mode = 'i2v'
+  return { prompt, images, video, audio, refs, mode }
+}
+
+async function startVideoTask(options) {
+  const config = options.config
+  const apiKey = resolveApiKey(config)
+  const prepared = await prepareVideoRequest({
+    prompt: options.prompt,
+    firstFrame: options.firstFrame,
+    lastFrame: options.lastFrame,
+    referenceImages: options.referenceImages,
+    referenceVideo: options.referenceVideo,
+    referenceAudio: options.referenceAudio,
+    cwd: options.cwd || '',
+  })
+  const content = buildVideoContent({
+    prompt: prepared.prompt,
+    images: prepared.images,
+    video: prepared.video?.url || '',
+    audio: prepared.audio?.url || '',
+  })
+  assertInlineBudget(content)
+  const model = options.model || config.videoModel
+  if (typeof model !== 'string' || model.trim() === '') {
+    throw new Error('尚未配置视频模型：到「设置 → 生图」的视频模型里填写，例如 doubao-seedance-2.0-fast。')
+  }
+  const resolution = options.resolution || config.videoResolution
+  const duration = normalizeDuration(options.duration ?? config.videoDuration, config.videoDuration)
+  const ratio = options.ratio || config.videoRatio
+  const removeWatermark = options.removeWatermark !== undefined ? options.removeWatermark === true : config.removeWatermark !== false
+  const created = await createVideoTask({
+    baseURL: config.baseURL,
+    apiKey,
+    model,
+    content,
+    resolution,
+    ratio,
+    duration,
+    generateAudio: options.generateAudio === true,
+    watermark: !removeWatermark,
+  })
+  const task = await taskStore.create({
+    providerTaskId: created.id,
+    status: created.status || 'queued',
+    mode: prepared.mode,
+    prompt: prepared.prompt,
+    model,
+    provider: config.provider,
+    params: { resolution, ratio, duration },
+    refs: prepared.refs,
+    outputDir: options.dir,
+    sessionId: options.sessionId || '',
+    source: options.source || 'chat',
+  })
+  return { task, prepared }
+}
+
+/* ------------------------------------------------------------------------- *
+ * video task polling
+ * ------------------------------------------------------------------------- */
+
+const videoRefreshInflight = new Map()
+
+async function refreshVideoTask(taskOrId) {
+  const id = typeof taskOrId === 'string' ? taskOrId : taskOrId?.id
+  if (typeof id !== 'string' || id === '') return null
+  const running = videoRefreshInflight.get(id)
+  if (running !== undefined) return running
+  const promise = (async () => {
+    let task = await taskStore.get(id)
+    if (!task) return null
+    if (isTerminalVideoStatus(task.status)) return task
+    if (typeof task.providerTaskId !== 'string' || task.providerTaskId === '') return task
+    let info
+    try {
+      const config = await loadConfig()
+      info = await fetchVideoTask({ baseURL: config.baseURL, apiKey: resolveApiKey(config), taskId: task.providerTaskId })
+    } catch (error) {
+      return await taskStore.update(id, { lastError: String(error?.message || error), lastCheckedAt: Date.now() })
+    }
+    const now = Date.now()
+    if (info.status === 'failed' || info.status === 'cancelled') {
+      return await taskStore.update(id, {
+        status: info.status,
+        error: info.error || (info.status === 'cancelled' ? '任务已取消' : '视频任务失败（服务商没有给出原因）'),
+        usage: info.usage || null,
+        lastCheckedAt: now,
+      })
+    }
+    if (info.status !== 'succeeded') {
+      return await taskStore.update(id, {
+        status: info.status === 'queued' ? 'queued' : 'running',
+        lastCheckedAt: now,
+        lastError: '',
+      })
+    }
+    const fresh = await taskStore.get(id)
+    if (!fresh || isTerminalVideoStatus(fresh.status)) return fresh
+    if (typeof info.videoUrl !== 'string' || info.videoUrl === '') {
+      return await taskStore.update(id, { status: 'failed', error: '视频任务显示成功，但服务商没有返回视频地址', lastCheckedAt: now })
+    }
+    try {
+      const downloaded = await downloadVideo(info.videoUrl)
+      const dir = typeof fresh.outputDir === 'string' && fresh.outputDir !== '' ? fresh.outputDir : MEDIA_DIR
+      await mkdir(dir, { recursive: true })
+      const fileName = `vid-${Date.now()}-${randomUUID().slice(0, 8)}.${downloaded.ext}`
+      const file = join(dir, fileName)
+      await writeFile(file, downloaded.bytes)
+      const finishedAt = Date.now()
+      const asset = await assetStore.add({
+        kind: 'video',
+        file,
+        name: fileName,
+        prompt: fresh.prompt || '',
+        mode: fresh.mode,
+        model: fresh.model,
+        provider: fresh.provider,
+        resolution: fresh.params?.resolution || '',
+        ratio: fresh.params?.ratio || '',
+        duration: fresh.params?.duration ?? null,
+        createdAt: finishedAt,
+        sessionId: fresh.sessionId || '',
+        source: fresh.source || 'chat',
+        bytes: downloaded.bytes.length,
+        taskId: fresh.id,
+        refs: fresh.refs || [],
+        cost: 0,
+        billing: 'per-use',
+      })
+      await appendUsage({
+        ts: finishedAt,
+        sessionId: fresh.sessionId || null,
+        kind: 'video',
+        mode: fresh.mode,
+        provider: fresh.provider,
+        model: fresh.model,
+        resolution: fresh.params?.resolution || '',
+        duration: fresh.params?.duration ?? null,
+        cost: 0,
+        file,
+        prompt: fresh.prompt || '',
+        assetId: asset.id,
+        taskId: fresh.id,
+      })
+      return await taskStore.update(id, {
+        status: 'succeeded',
+        assetId: asset.id,
+        file,
+        bytes: downloaded.bytes.length,
+        usage: info.usage || null,
+        error: '',
+        lastError: '',
+        lastCheckedAt: finishedAt,
+        finishedAt,
+      })
+    } catch (error) {
+      const attempts = (Number(fresh.downloadAttempts) || 0) + 1
+      const message = `视频已生成但下载失败：${String(error?.message || error)}`
+      if (attempts >= 3) return await taskStore.update(id, { status: 'failed', error: message, lastCheckedAt: now })
+      return await taskStore.update(id, { downloadAttempts: attempts, lastError: message, lastCheckedAt: now })
+    }
+  })()
+  videoRefreshInflight.set(id, promise)
+  try {
+    return await promise
+  } finally {
+    videoRefreshInflight.delete(id)
+  }
+}
+
+async function waitForVideoTask(taskId, timeoutMs = VIDEO_TASK_TIMEOUT_MS) {
+  const deadline = Date.now() + timeoutMs
+  let task = await taskStore.get(taskId)
+  while (task && !isTerminalVideoStatus(task.status)) {
+    task = await refreshVideoTask(task)
+    if (!task || isTerminalVideoStatus(task.status)) break
+    if (Date.now() >= deadline) break
+    await new Promise((resolve) => setTimeout(resolve, VIDEO_POLL_MS))
+  }
+  return task
+}
+
+let pollLoopRunning = false
+async function pollActiveVideoTasks() {
+  if (pollLoopRunning) return
+  pollLoopRunning = true
+  try {
+    const tasks = await taskStore.list()
+    for (const task of tasks.slice(0, 30)) {
+      if (isTerminalVideoStatus(task.status) || !task.providerTaskId) continue
+      if (Date.now() - (Number(task.lastCheckedAt) || 0) < VIDEO_POLL_MS - 500) continue
+      await refreshVideoTask(task).catch(() => {})
+    }
+  } catch {
+    /* a polling hiccup must never break the host */
+  } finally {
+    pollLoopRunning = false
+  }
+}
+
+/* ------------------------------------------------------------------------- *
  * tool registration
  * ------------------------------------------------------------------------- */
 
@@ -703,20 +1139,47 @@ async function saveImageAttachment(ctx, rootCtx, bytes, sniffed, fileName) {
   }
 }
 
+function cwdOf(ctx, exec) {
+  try {
+    const workingDirectory = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : null
+    if (workingDirectory && typeof workingDirectory.get === 'function' && exec?.agent?.session) {
+      return workingDirectory.get(exec.agent.session) || ''
+    }
+  } catch {
+    /* no workingDirectory service: fall back to the process cwd */
+  }
+  return ''
+}
+
+function relativeToBase(base, file) {
+  try {
+    const rel = relative(base, file)
+    if (rel !== '' && !rel.startsWith('..')) return rel
+  } catch {
+    /* different drives on Windows: keep the absolute path */
+  }
+  return file
+}
+
 function registerTool(ctx, rootCtx) {
   try {
     if (typeof ctx?.tools?.register !== 'function') return null
     const dispose = ctx.tools.register({
       name: 'generate_image',
       description:
-        '根据文字提示词生成图片（OpenAI Images 兼容接口）。当用户要求画图、生成图片、做海报、给文章配图时调用。生成的图片默认保存到当前工作区的 dsh-images/ 目录；如果用户指定了存放位置，把那个位置传给 path 参数。默认会向服务端要求不加水印（分辨率与清晰度保持原样）；用户明确说「保留水印」「不要去掉 AI 标识」时传 keepWatermark: true。此工具只在输入框下方的「生图」开关打开（绿色）时可用；如果调用返回「生图开关未打开」，请提示用户先点亮输入框的「生图」按钮。重要：如果工具结果里有「要在回复正文里直接显示这张图…」这一行，请把那一行原样放进你的回复（放在说明文字之后），这样图片会直接显示在对话正文里；没有这一行就只回复文字。',
+        '生成图片（OpenAI Images 兼容接口，默认 ModelGo / 火山 Seedream）。当用户要求画图、生成图片、做海报、给文章配图时调用。如果用户给了参考图，或说「参考这张图」「把这张图改成…」「用刚才那张图再生成」，把参考图的本地路径、资产 ID（ast_…）或 URL 放进 referenceImages，就是图生图（支持 1–8 张多图参考）。生成的图片默认保存到当前工作区的 dsh-images/ 目录；如果用户指定了存放位置，把那个位置传给 path 参数。默认会向服务端要求不加水印（分辨率与清晰度保持原样）；用户明确说「保留水印」「不要去掉 AI 标识」时传 keepWatermark: true。此工具只在输入框下方的「生图/视频」开关打开（绿色）时可用；如果调用返回「生图/视频开关未打开」，请提示用户先点亮输入框下方的「生图/视频」按钮。重要：如果工具结果里有「要在回复正文里直接显示这张图…」这一行，请把那一行原样放进你的回复（放在说明文字之后），这样图片会直接显示在对话正文里；没有这一行就只回复文字。',
       parameters: {
         type: 'object',
         additionalProperties: false,
         properties: {
           prompt: {
             type: 'string',
-            description: '图片内容的详细描述（中文或英文），越具体越好：主体、风格、构图、颜色、氛围。',
+            description: '图片内容的详细描述（中文或英文），越具体越好：主体、风格、构图、颜色、氛围。图生图时写「基于参考图想改成什么样 / 保留什么」。',
+          },
+          referenceImages: {
+            type: 'array',
+            items: { type: 'string' },
+            description: '可选，图生图 / 多图参考：1–8 张参考图，可传本地图片路径（绝对路径，或相对当前工作区）、媒体资产 ID（ast_… 或 asset:ast_…）或 http(s) 图片 URL。传了它就走图生图（Seedream 用 `image` 字段）。',
           },
           size: {
             type: 'string',
@@ -752,6 +1215,9 @@ function registerTool(ctx, rootCtx) {
             billing: { type: 'string' },
             pricePerImage: { type: 'number' },
             cost: { type: 'number' },
+            mode: { type: 'string' },
+            assets: { type: 'array', items: { type: 'string' } },
+            referenceCount: { type: 'number' },
             image: {
               type: 'object',
               additionalProperties: false,
@@ -779,10 +1245,12 @@ function registerTool(ctx, rootCtx) {
           if (value?.image && typeof value.image.attachmentId === 'string') {
             blocks.push({ type: 'image', attachment: value.image })
           }
-          const lines = [`已生成 ${paths.length} 张图（${value?.provider || ''} / ${value?.model || ''}）：`]
+          const refNote = value?.mode === 'i2i' ? `，图生图 · ${Number(value?.referenceCount) || 0} 张参考` : ''
+          const lines = [`已生成 ${paths.length} 张图（${value?.provider || ''} / ${value?.model || ''}${refNote}）：`]
           for (let i = 0; i < paths.length; i += 1) {
             lines.push(`- 文件：${rel[i] || paths[i]}`)
           }
+          if (Array.isArray(value?.assets) && typeof value.assets[0] === 'string') lines.push(`- 资产 ID：${value.assets[0]}`)
           const price = Number(value?.pricePerImage) || 0
           const cost = Number(value?.cost) || 0
           if (value?.billing === 'per-token') {
@@ -814,6 +1282,8 @@ function registerTool(ctx, rootCtx) {
             size: value?.size,
             billing: value?.billing,
             cost: value?.cost,
+            assetId: Array.isArray(value?.assets) ? value.assets[0] : undefined,
+            mode: value?.mode,
             displayMode: lastDisplayMode,
             ...(image === undefined
               ? {}
@@ -832,63 +1302,43 @@ function registerTool(ctx, rootCtx) {
         if (prompt === '') throw new Error('prompt 不能为空')
         const size = typeof args?.size === 'string' && args.size.trim() !== '' ? args.size.trim() : config.size
         const model = typeof args?.model === 'string' && args.model.trim() !== '' ? args.model.trim() : config.model
-        const removeWatermark = args?.keepWatermark === true ? false : config.removeWatermark !== false
-        const bytes = await callImages(config, prompt, size, model, { removeWatermark })
-        const sniffed = sniffImageType(bytes)
-
-        let cwd = ''
-        try {
-          const workingDirectory = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : null
-          if (workingDirectory && typeof workingDirectory.get === 'function' && exec?.agent?.session) {
-            cwd = workingDirectory.get(exec.agent.session)
-          }
-        } catch {
-          cwd = ''
-        }
+        const references = Array.isArray(args?.referenceImages) ? args.referenceImages : arrayOf(args?.referenceImages)
+        const cwd = cwdOf(ctx, exec)
         const { dir, base } = resolveOutputDir(cwd, args?.path)
-        await mkdir(dir, { recursive: true })
-        const fileName = `img-${Date.now()}-${randomUUID().slice(0, 8)}.${sniffed.ext}`
-        const file = join(dir, fileName)
-        await writeFile(file, bytes)
-        const savedImage = await saveImageAttachment(ctx, rootCtx, bytes, sniffed, fileName)
-
-        let relPath = ''
-        try {
-          relPath = relative(base, file)
-        } catch {
-          relPath = ''
-        }
-        if (relPath === '' || relPath.startsWith('..')) relPath = file
-
-        const priceInfo = pickPrice(model, config)
-        const pricePerImage =
-          priceInfo.billing === 'per-image' && typeof priceInfo.price === 'number'
-            ? priceInfo.price
-            : normalizePrice(priceInfo.fallbackPerImage ?? config.pricePerImage, 0.2)
-        const cost = priceInfo.billing === 'per-image' ? Math.round(pricePerImage * 100) / 100 : 0
-        await appendUsage({
-          ts: Date.now(),
-          sessionId: sessionIdOf(exec?.agent),
-          provider: config.provider,
-          model,
+        const sessionId = sessionIdOf(exec?.agent) || ''
+        const result = await runImageGeneration({
+          config,
+          prompt,
           size,
-          billing: priceInfo.billing,
-          pricePerImage: priceInfo.billing === 'per-image' ? pricePerImage : 0,
-          cost,
-          file,
+          model,
+          references,
+          removeWatermark: args?.keepWatermark === true ? false : config.removeWatermark !== false,
+          dir,
+          cwd,
+          sessionId,
+          source: 'chat',
         })
-
+        const savedImage = await saveImageAttachment(ctx, rootCtx, result.bytes, result.sniffed, result.fileName)
+        let assetId = result.asset.id
+        if (savedImage !== null && typeof savedImage.width === 'number' && typeof savedImage.height === 'number') {
+          const updated = await assetStore.add({ ...result.asset, width: savedImage.width, height: savedImage.height })
+          assetId = updated.id
+        }
+        const relPath = relativeToBase(base, result.file)
         return {
           prompt,
           size,
           model,
           provider: config.provider,
-          paths: [file],
+          paths: [result.file],
           relativePaths: [relPath],
-          urls: [IMAGE_URL_PREFIX + '?path=' + encodeURIComponent(file)],
-          billing: priceInfo.billing,
-          pricePerImage,
-          cost,
+          urls: [IMAGE_URL_PREFIX + '?path=' + encodeURIComponent(result.file)],
+          billing: result.priceInfo.billing,
+          pricePerImage: result.pricePerImage,
+          cost: result.cost,
+          mode: result.mode,
+          assets: [assetId],
+          referenceCount: result.references.length,
           ...(savedImage === null ? {} : { image: savedImage }),
         }
       },
@@ -900,15 +1350,246 @@ function registerTool(ctx, rootCtx) {
   }
 }
 
+function registerVideoTool(ctx) {
+  try {
+    if (typeof ctx?.tools?.register !== 'function') return null
+    const dispose = ctx.tools.register({
+      name: 'generate_video',
+      description:
+        '生成视频（ModelGo 通用异步任务 / Seedance 系）。用法：文生视频只给 prompt；图生视频给 prompt + firstFrame（首帧：本地图片路径、资产 ID 或 URL），想指定结尾再加 lastFrame（尾帧）；视频生视频给 prompt + referenceVideo（参考视频的本地路径、资产 ID 或 URL），还可以加 referenceImages 做参考图（1–4 张）；也可只给 referenceImages 做多图参考。素材参数都可以传本地绝对路径、相对当前工作区的路径、媒体资产 ID（ast_…）或 http(s) URL。e.g. 用户说「把刚才那张图做成视频」→ 用生成图片结果里的 paths[0] 或资产 ID 作为 firstFrame。生成通常要 1–5 分钟，本工具会等到视频生成完成并保存到本地后返回。返回的「文件」是本地视频路径；如果结果里有「要在回复里给出视频链接…」这一行，请把它原样放进回复。此工具只在输入框下方的「生图/视频」开关打开（绿色）时可用；如果调用返回开关未打开，请提示用户先点亮输入框下方的「生图/视频」按钮。',
+      parameters: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          prompt: {
+            type: 'string',
+            description: '视频内容的文字描述：主体、动作、镜头运动、场景、光线、氛围、声音。图生视频 / 视频生视频时写「怎么动 / 怎么改」。',
+          },
+          firstFrame: { type: 'string', description: '可选，首帧图片（本地路径 / 资产 ID / URL），用于图生视频。' },
+          lastFrame: { type: 'string', description: '可选，尾帧图片，和 firstFrame 一起就是首尾帧视频。' },
+          referenceImages: {
+            type: 'array',
+            items: { type: 'string' },
+            description: '可选，参考图（1–4 张）：本地路径 / 资产 ID / URL。用于多图参考（角色、风格、场景）。',
+          },
+          referenceVideo: { type: 'string', description: '可选，参考视频（本地路径 / 资产 ID / URL），用于视频生视频（参考原视频的动作、镜头、风格）。本地视频建议 ≤14MB。' },
+          referenceAudio: { type: 'string', description: '可选，参考音频（本地路径 / 资产 ID / URL）。' },
+          resolution: { type: 'string', description: '可选，分辨率，如 480p、720p、1080p；不填用设置里的默认值。' },
+          ratio: { type: 'string', description: '可选，画面比例，如 16:9、9:16、1:1、4:3、3:4；不填用设置里的默认值。' },
+          duration: { type: 'number', description: '可选，视频时长（秒），常见 4–15，部分模型支持到 30；不填用设置里的默认值。' },
+          model: { type: 'string', description: '可选，覆盖设置里的视频模型名，如 doubao-seedance-2.0-fast。' },
+          path: { type: 'string', description: '可选，视频存放位置：目录或文件路径；相对路径按当前工作区解析，不填默认存到工作区的 dsh-images/。' },
+          keepWatermark: { type: 'boolean', description: '可选，是否保留 AI 水印；用户明确要求保留时传 true，其余不传（默认去掉水印）。' },
+        },
+        required: [],
+      },
+      output: {
+        schema: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            taskId: { type: 'string' },
+            assetId: { type: 'string' },
+            prompt: { type: 'string' },
+            model: { type: 'string' },
+            provider: { type: 'string' },
+            mode: { type: 'string' },
+            resolution: { type: 'string' },
+            ratio: { type: 'string' },
+            duration: { type: 'number' },
+            status: { type: 'string' },
+            paths: { type: 'array', items: { type: 'string' } },
+            relativePaths: { type: 'array', items: { type: 'string' } },
+            urls: { type: 'array', items: { type: 'string' } },
+            assets: { type: 'array', items: { type: 'string' } },
+            billing: { type: 'string' },
+          },
+          required: ['paths'],
+        },
+        render(_args, value) {
+          const paths = Array.isArray(value?.paths) ? value.paths : []
+          if (paths.length === 0) return [{ type: 'text', text: '没有生成视频。' }]
+          const rel = Array.isArray(value?.relativePaths) ? value.relativePaths : []
+          const lines = [
+            `已生成视频（${value?.mode || ''} · ${value?.model || ''}${value?.resolution ? ' · ' + value.resolution : ''}${value?.duration ? ' · ' + value.duration + 's' : ''}）：`,
+          ]
+          lines.push(`- 文件：${rel[0] || paths[0]}`)
+          if (typeof value?.assetId === 'string' && value.assetId !== '') lines.push(`- 资产 ID：${value.assetId}`)
+          const url = Array.isArray(value?.urls) ? value.urls[0] : ''
+          if (typeof url === 'string' && url !== '') lines.push(`- 视频地址：${url}`)
+          const abs = paths[0].replace(/\\/g, '/')
+          lines.push(`- 要在回复里给出视频链接，请原样输出这一行：[查看视频](<${abs}>)`)
+          return [{ type: 'text', text: lines.join('\n') }]
+        },
+        presentationMeta(_args, value) {
+          return {
+            url: Array.isArray(value?.urls) ? value.urls[0] : undefined,
+            file: Array.isArray(value?.paths) ? value.paths[0] : undefined,
+            name: Array.isArray(value?.relativePaths) ? value.relativePaths[0] : undefined,
+            model: value?.model,
+            provider: value?.provider,
+            resolution: value?.resolution,
+            ratio: value?.ratio,
+            duration: value?.duration,
+            mode: value?.mode,
+            taskId: value?.taskId,
+            assetId: value?.assetId,
+            kind: 'video',
+            displayMode: lastDisplayMode,
+          }
+        },
+      },
+      execute: async (args, exec) => {
+        const config = await loadConfig()
+        lastDisplayMode = normalizeDisplayMode(config.displayMode)
+        const cwd = cwdOf(ctx, exec)
+        const { dir, base } = resolveOutputDir(cwd, args?.path)
+        const sessionId = sessionIdOf(exec?.agent) || ''
+        const { task } = await startVideoTask({
+          config,
+          prompt: typeof args?.prompt === 'string' ? args.prompt : '',
+          firstFrame: args?.firstFrame,
+          lastFrame: args?.lastFrame,
+          referenceImages: args?.referenceImages,
+          referenceVideo: args?.referenceVideo,
+          referenceAudio: args?.referenceAudio,
+          model: typeof args?.model === 'string' && args.model.trim() !== '' ? args.model.trim() : undefined,
+          resolution: typeof args?.resolution === 'string' && args.resolution.trim() !== '' ? args.resolution.trim() : undefined,
+          ratio: typeof args?.ratio === 'string' && args.ratio.trim() !== '' ? args.ratio.trim() : undefined,
+          duration: typeof args?.duration === 'number' && Number.isFinite(args.duration) ? args.duration : undefined,
+          removeWatermark: args?.keepWatermark === true ? false : config.removeWatermark !== false,
+          dir,
+          cwd,
+          sessionId,
+          source: 'chat',
+        })
+        const finished = await waitForVideoTask(task.id)
+        if (!finished) throw new Error('视频任务记录丢失')
+        if (finished.status === 'failed') throw new Error(`视频生成失败：${finished.error || '未知原因'}`)
+        if (finished.status === 'cancelled') throw new Error(`视频任务已取消。${finished.error || ''}`.trim())
+        if (finished.status !== 'succeeded' || typeof finished.file !== 'string' || finished.file === '') {
+          throw new Error(`视频还在生成中（任务 ${task.id}，状态 ${finished.status}）。可以到侧栏「媒体工作台」查看进度，先不要重复提交。`)
+        }
+        const relPath = relativeToBase(base, finished.file)
+        const assetUrl = MEDIA_URL_PREFIX + '?id=' + encodeURIComponent(finished.assetId || '')
+        return {
+          taskId: finished.id,
+          assetId: finished.assetId,
+          prompt: finished.prompt || '',
+          model: finished.model || '',
+          provider: finished.provider || '',
+          mode: finished.mode || '',
+          resolution: finished.params?.resolution || '',
+          ratio: finished.params?.ratio || '',
+          duration: typeof finished.params?.duration === 'number' ? finished.params.duration : undefined,
+          status: 'succeeded',
+          paths: [finished.file],
+          relativePaths: [relPath],
+          urls: [assetUrl],
+          assets: [finished.assetId],
+          billing: 'per-use',
+        }
+      },
+    })
+    return typeof dispose === 'function' ? dispose : null
+  } catch (error) {
+    log('generate_video registration failed:', error)
+    return null
+  }
+}
+
+function registerAssetListTool(ctx) {
+  try {
+    if (typeof ctx?.tools?.register !== 'function') return null
+    const dispose = ctx.tools.register({
+      name: 'list_media_assets',
+      description:
+        '列出媒体工作台里最近的图片 / 视频资产（资产 ID、类型、本地文件、提示词、模型、时间）。当用户提到「之前生成的图」「上次那个视频」或需要参考素材时先调用它；拿到资产 ID 后可以传给 generate_image 的 referenceImages、generate_video 的 firstFrame / lastFrame / referenceImages / referenceVideo。只读，不产生费用。',
+      parameters: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          kind: { type: 'string', enum: ['all', 'image', 'video'], description: '可选，按类型筛选，默认 all。' },
+          limit: { type: 'number', description: '可选，返回条数，默认 12，最多 50。' },
+        },
+      },
+      output: {
+        schema: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            count: { type: 'number' },
+            assets: {
+              type: 'array',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                  id: { type: 'string' },
+                  kind: { type: 'string' },
+                  file: { type: 'string' },
+                  prompt: { type: 'string' },
+                  model: { type: 'string' },
+                  mode: { type: 'string' },
+                  createdAt: { type: 'number' },
+                  duration: { type: 'number' },
+                },
+                required: ['id', 'kind', 'file'],
+              },
+            },
+          },
+          required: ['count', 'assets'],
+        },
+        render(_args, value) {
+          const list = Array.isArray(value?.assets) ? value.assets : []
+          if (list.length === 0) return [{ type: 'text', text: '媒体资产库还是空的。' }]
+          const lines = [`最近 ${list.length} 个媒体资产：`]
+          for (const asset of list) {
+            const when = asset.createdAt ? new Date(asset.createdAt).toLocaleString('zh-CN') : ''
+            const title = asset.prompt ? asset.prompt.replace(/\s+/g, ' ').slice(0, 60) : '（无提示词）'
+            lines.push(`- ${asset.id} · ${asset.kind} · ${asset.file} · ${asset.model || ''}${asset.duration ? ' · ' + asset.duration + 's' : ''} · ${when} · ${title}`)
+          }
+          return [{ type: 'text', text: lines.join('\n') }]
+        },
+      },
+      execute: async (args) => {
+        const kind = args?.kind === 'image' || args?.kind === 'video' ? args.kind : 'all'
+        const rawLimit = Number(args?.limit)
+        const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.round(rawLimit), 50) : 12
+        const all = await assetStore.list()
+        const filtered = kind === 'all' ? all : all.filter((asset) => asset.kind === kind)
+        const assets = filtered.slice(0, limit).map((asset) => {
+          const item = {
+            id: asset.id,
+            kind: asset.kind,
+            file: asset.file,
+            prompt: asset.prompt || '',
+            model: asset.model || '',
+            mode: asset.mode || '',
+            createdAt: Number(asset.createdAt) || 0,
+          }
+          if (typeof asset.duration === 'number') item.duration = asset.duration
+          return item
+        })
+        return { count: assets.length, assets }
+      },
+    })
+    return typeof dispose === 'function' ? dispose : null
+  } catch (error) {
+    log('list_media_assets registration failed:', error)
+    return null
+  }
+}
+
 function registerGuard(ctx) {
   try {
     if (typeof ctx?.tools?.guard !== 'function') return
     ctx.tools.guard((execution) => {
-      if (execution?.name !== 'generate_image') return undefined
+      if (!GUARDED_TOOLS.has(execution?.name)) return undefined
       const sessionId = sessionIdOf(execution?.agent)
-      if (sessionId === null) return '本次会话缺少标识，无法确认生图开关状态；请刷新页面后重试。'
+      if (sessionId === null) return '本次会话缺少标识，无法确认「生图/视频」开关状态；请刷新页面后重试。'
       if (!grantedForAgent(execution?.agent)) {
-        return '「生图」开关未打开。请先在输入框下方点亮「生图」按钮（变绿），再让我生成图片。'
+        return '「生图/视频」开关未打开。请先在输入框下方点亮「生图/视频」按钮（变绿），再让我生成。'
       }
       return undefined
     })
@@ -920,6 +1601,53 @@ function registerGuard(ctx) {
 /* ------------------------------------------------------------------------- *
  * HTTP routes
  * ------------------------------------------------------------------------- */
+
+const MIME_BY_EXT = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.m4v': 'video/x-m4v',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4',
+  '.ogg': 'audio/ogg',
+  '.flac': 'audio/flac',
+}
+
+function mimeOfExt(file) {
+  return MIME_BY_EXT[extname(String(file || '')).toLowerCase()] || 'application/octet-stream'
+}
+
+function publicTask(task) {
+  if (!task || typeof task !== 'object') return task
+  const copy = { ...task }
+  delete copy.usage
+  if (typeof task.assetId === 'string' && task.assetId !== '') copy.url = MEDIA_URL_PREFIX + '?id=' + encodeURIComponent(task.assetId)
+  return copy
+}
+
+/** Open Explorer / Finder with a file selected (or a directory). Best effort. */
+function openInFileManager(target, select = false) {
+  try {
+    if (typeof target !== 'string' || target === '') return false
+    if (process.platform === 'win32') {
+      spawn('explorer.exe', select ? ['/select,' + target] : [target], { detached: true, stdio: 'ignore' }).unref()
+    } else if (process.platform === 'darwin') {
+      spawn('open', select ? ['-R', target] : [target], { detached: true, stdio: 'ignore' }).unref()
+    } else {
+      spawn('xdg-open', [select ? dirname(target) : target], { detached: true, stdio: 'ignore' }).unref()
+    }
+    return true
+  } catch (error) {
+    log('openInFileManager failed:', error)
+    return false
+  }
+}
 
 function registerRoutes(ctx) {
   try {
@@ -941,22 +1669,33 @@ function registerRoutes(ctx) {
           }
         }
         const json = (response, status, body) => respond(response, status, body)
-        const readBody = (request) =>
+        const readRawBody = (request, limitBytes = 2 * 1024 * 1024) =>
           new Promise((resolve, reject) => {
             const chunks = []
             let total = 0
+            let failed = false
             request.on('data', (chunk) => {
+              if (failed) return
               total += chunk.length
-              if (total > 2 * 1024 * 1024) {
-                reject(new Error('request body too large'))
-                request.destroy()
+              if (total > limitBytes) {
+                failed = true
+                reject(new Error(`请求体超过 ${Math.round(limitBytes / 1048576)} MB 上限`))
+                try {
+                  request.destroy()
+                } catch {
+                  /* ignore */
+                }
                 return
               }
               chunks.push(chunk)
             })
-            request.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
+            request.on('end', () => {
+              if (!failed) resolve(Buffer.concat(chunks))
+            })
             request.on('error', reject)
           })
+        const readBody = async (request, limitBytes) => (await readRawBody(request, limitBytes)).toString('utf8')
+        const readJson = async (request, limitBytes) => JSON.parse(await readBody(request, limitBytes))
 
         const connectionService = () => {
           for (const scope of [scoped, ctx]) {
@@ -1043,6 +1782,15 @@ function registerRoutes(ctx) {
                   providers: PROVIDERS,
                   credentials,
                   priceForModel: pickPrice(config.model, config),
+                  paths: {
+                    dataDir: DATA_DIR,
+                    imageDir: IMAGE_DIR,
+                    mediaDir: MEDIA_DIR,
+                    uploadDir: UPLOAD_DIR,
+                    outputDir: resolveWorkbenchDir(config),
+                    defaultOutputDir: MEDIA_DIR,
+                    workspaceDefault: DEFAULT_IMAGE_DIR,
+                  },
                 })
                 return
               }
@@ -1165,7 +1913,7 @@ function registerRoutes(ctx) {
                       baseURL: provider.baseURL || '',
                       apiKeyEnv: provider.apiKeyEnv || '',
                       origin: provider.origin || 'dsh',
-                      models: ids.map((id) => ({ id, image: isImageModelName(id) })),
+                      models: ids.map((id) => ({ id, image: isImageModelName(id), video: isVideoModelName(id) })),
                     }
                   }),
                 })
@@ -1212,7 +1960,17 @@ function registerRoutes(ctx) {
                 const recent = entries
                   .slice(-10)
                   .reverse()
-                  .map((e) => ({ ts: e?.ts, model: e?.model, size: e?.size, cost: e?.cost, file: e?.file }))
+                  .map((e) => ({
+                    ts: e?.ts,
+                    kind: e?.kind === 'video' ? 'video' : 'image',
+                    mode: e?.mode || '',
+                    model: e?.model,
+                    size: e?.size,
+                    resolution: e?.resolution || '',
+                    duration: e?.duration ?? null,
+                    cost: e?.cost,
+                    file: e?.file,
+                  }))
                 json(response, 200, {
                   ok: true,
                   pricePerImage: config.pricePerImage,
@@ -1227,53 +1985,583 @@ function registerRoutes(ctx) {
           },
         }
 
-        let disposeState = null
-        let disposeConfig = null
-        let disposeTest = null
-        let disposeImage = null
-        let disposeCost = null
-        let disposeModels = null
-        let disposePrice = null
+        /* ---- media library: GET → assets + dirs ---- */
+        const assetsRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/assets',
+          handler: (request, response) => {
+            ;(async () => {
+              try {
+                if (request.method !== 'GET') {
+                  json(response, 405, { ok: false, error: 'method not allowed' })
+                  return
+                }
+                const config = await loadConfig()
+                const assets = await assetStore.list()
+                const folders = await assetStore.listFolders()
+                json(response, 200, {
+                  ok: true,
+                  assets: assets.map(publicAsset),
+                  folders,
+                  counts: {
+                    image: assets.filter((asset) => asset.kind === 'image').length,
+                    video: assets.filter((asset) => asset.kind === 'video').length,
+                    archived: assets.filter((asset) => asset.archived === true).length,
+                  },
+                  dirs: {
+                    dataDir: DATA_DIR,
+                    imageDir: IMAGE_DIR,
+                    mediaDir: MEDIA_DIR,
+                    uploadDir: UPLOAD_DIR,
+                    outputDir: resolveWorkbenchDir(config),
+                    defaultOutputDir: MEDIA_DIR,
+                  },
+                })
+              } catch (error) {
+                json(response, 500, { ok: false, error: String(error?.message || error) })
+              }
+            })()
+          },
+        }
+
+        /* ---- delete one asset (record + local file) ---- */
+        const assetDeleteRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/assets/delete',
+          handler: guardedMutation(async (request, response) => {
+            try {
+              if (request.method !== 'POST') {
+                json(response, 405, { ok: false, error: 'method not allowed' })
+                return
+              }
+              const body = await readJson(request, 1024 * 1024)
+              const id = typeof body?.id === 'string' ? body.id : ''
+              const removed = await assetStore.remove(id)
+              if (!removed) {
+                json(response, 404, { ok: false, error: '资产不存在或已经被删除' })
+                return
+              }
+              const fileRemoved = await assetStore.removeFile(removed)
+              json(response, 200, { ok: true, id, fileRemoved })
+            } catch (error) {
+              json(response, 400, { ok: false, error: String(error?.message || error) })
+            }
+          }),
+        }
+
+        /* ---- 在资源管理器里显示文件 / 打开输出目录 ---- */
+        const assetRevealRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/assets/reveal',
+          handler: guardedMutation(async (request, response) => {
+            try {
+              if (request.method !== 'POST') {
+                json(response, 405, { ok: false, error: 'method not allowed' })
+                return
+              }
+              const body = await readJson(request, 1024 * 1024)
+              if (body?.dir === true) {
+                const config = await loadConfig()
+                const dir = resolveWorkbenchDir(config)
+                await mkdir(dir, { recursive: true })
+                json(response, 200, { ok: openInFileManager(dir, false), path: dir })
+                return
+              }
+              const id = typeof body?.id === 'string' ? body.id : ''
+              const asset = await assetStore.get(id)
+              if (!asset) {
+                json(response, 404, { ok: false, error: '资产不存在' })
+                return
+              }
+              json(response, 200, { ok: openInFileManager(asset.file, true), path: asset.file })
+            } catch (error) {
+              json(response, 400, { ok: false, error: String(error?.message || error) })
+            }
+          }),
+        }
+
+        /* ---- folders: create / rename / delete (assets fall back to 未分类) ---- */
+        const foldersRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/folders',
+          handler: guardedMutation(async (request, response) => {
+            try {
+              if (request.method !== 'POST') {
+                json(response, 405, { ok: false, error: 'method not allowed' })
+                return
+              }
+              const body = await readJson(request, 1024 * 1024)
+              const action = typeof body?.action === 'string' ? body.action : ''
+              if (action === 'create') {
+                const folder = await assetStore.createFolder(body?.name)
+                json(response, 200, { ok: true, folder, folders: await assetStore.listFolders() })
+                return
+              }
+              if (action === 'rename') {
+                const folder = await assetStore.renameFolder(typeof body?.id === 'string' ? body.id : '', body?.name)
+                json(response, 200, { ok: true, folder, folders: await assetStore.listFolders() })
+                return
+              }
+              if (action === 'delete') {
+                const result = await assetStore.deleteFolder(typeof body?.id === 'string' ? body.id : '')
+                json(response, 200, { ok: true, ...result, folders: await assetStore.listFolders() })
+                return
+              }
+              json(response, 400, { ok: false, error: '未知的文件夹操作' })
+            } catch (error) {
+              json(response, 400, { ok: false, error: String(error?.message || error) })
+            }
+          }),
+        }
+
+        /* ---- move one or more assets into a folder (or back to 未分类) ---- */
+        const assetMoveRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/assets/move',
+          handler: guardedMutation(async (request, response) => {
+            try {
+              if (request.method !== 'POST') {
+                json(response, 405, { ok: false, error: 'method not allowed' })
+                return
+              }
+              const body = await readJson(request, 1024 * 1024)
+              const ids = Array.isArray(body?.ids) ? body.ids : typeof body?.id === 'string' ? [body.id] : []
+              if (ids.length === 0) {
+                json(response, 400, { ok: false, error: '缺少要移动的素材' })
+                return
+              }
+              const folderId = typeof body?.folderId === 'string' && body.folderId !== '' ? body.folderId : null
+              const moved = await assetStore.moveAssets(ids, folderId)
+              json(response, 200, { ok: true, moved, folderId })
+            } catch (error) {
+              json(response, 400, { ok: false, error: String(error?.message || error) })
+            }
+          }),
+        }
+
+        /* ---- archive / restore one or more assets (hidden from the default library) ---- */
+        const assetArchiveRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/assets/archive',
+          handler: guardedMutation(async (request, response) => {
+            try {
+              if (request.method !== 'POST') {
+                json(response, 405, { ok: false, error: 'method not allowed' })
+                return
+              }
+              const body = await readJson(request, 1024 * 1024)
+              const ids = Array.isArray(body?.ids) ? body.ids : typeof body?.id === 'string' ? [body.id] : []
+              if (ids.length === 0) {
+                json(response, 400, { ok: false, error: '缺少要归档的素材' })
+                return
+              }
+              const archived = body?.archived !== false
+              const changed = await assetStore.setArchived(ids, archived)
+              json(response, 200, { ok: true, changed, archived })
+            } catch (error) {
+              json(response, 400, { ok: false, error: String(error?.message || error) })
+            }
+          }),
+        }
+
+        /* ---- media streaming: GET ?id=… (supports Range for <video>) ---- */
+        const mediaRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/media',
+          handler: (request, response) => {
+            ;(async () => {
+              try {
+                const url = new URL(String(request?.url ?? ''), 'http://127.0.0.1')
+                const id = url.searchParams.get('id') || ''
+                const asset = await assetStore.get(id)
+                const info = asset ? await stat(asset.file).catch(() => null) : null
+                if (!asset || !info || !info.isFile()) {
+                  response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
+                  response.end('not found')
+                  return
+                }
+                const total = info.size
+                const mime = mimeOfExt(asset.file)
+                const rangeHeader = typeof request.headers?.range === 'string' ? request.headers.range : ''
+                const head = (status, headers) => {
+                  response.writeHead(status, {
+                    'content-type': mime,
+                    'cache-control': 'private, max-age=86400',
+                    'accept-ranges': 'bytes',
+                    ...headers,
+                  })
+                }
+                if (rangeHeader !== '') {
+                  const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim())
+                  let start = NaN
+                  let end = NaN
+                  if (match) {
+                    if (match[1] === '' && match[2] !== '') {
+                      const suffix = Number(match[2])
+                      start = Math.max(0, total - suffix)
+                      end = total - 1
+                    } else if (match[1] !== '') {
+                      start = Number(match[1])
+                      end = match[2] === '' ? total - 1 : Math.min(Number(match[2]), total - 1)
+                    }
+                  }
+                  if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= total) {
+                    response.writeHead(416, { 'content-type': 'text/plain; charset=utf-8', 'content-range': `bytes */${total}` })
+                    response.end()
+                    return
+                  }
+                  head(206, { 'content-range': `bytes ${start}-${end}/${total}`, 'content-length': end - start + 1 })
+                  if (request.method === 'HEAD') {
+                    response.end()
+                    return
+                  }
+                  const stream = createReadStream(asset.file, { start, end })
+                  stream.on('error', () => {
+                    try {
+                      response.end()
+                    } catch {
+                      /* ignore */
+                    }
+                  })
+                  stream.pipe(response)
+                  return
+                }
+                head(200, { 'content-length': total })
+                if (request.method === 'HEAD') {
+                  response.end()
+                  return
+                }
+                const stream = createReadStream(asset.file)
+                stream.on('error', () => {
+                  try {
+                    response.end()
+                  } catch {
+                    /* ignore */
+                  }
+                })
+                stream.pipe(response)
+              } catch {
+                try {
+                  response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
+                  response.end('not found')
+                } catch {
+                  /* ignore */
+                }
+              }
+            })()
+          },
+        }
+
+        /* ---- upload: POST binary body ?name=…&kind=image|video|audio ---- */
+        const uploadRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/upload',
+          handler: guardedMutation(async (request, response) => {
+            try {
+              if (request.method !== 'POST') {
+                json(response, 405, { ok: false, error: 'method not allowed' })
+                return
+              }
+              const url = new URL(String(request?.url ?? ''), 'http://127.0.0.1')
+              const requestedKind = url.searchParams.get('kind') || 'image'
+              const kind = requestedKind === 'video' || requestedKind === 'audio' ? requestedKind : 'image'
+              const rawName = url.searchParams.get('name') || ''
+              const limitBytes = kind === 'video' ? MAX_UPLOAD_BYTES : kind === 'audio' ? 60 * 1024 * 1024 : 60 * 1024 * 1024
+              const buffer = await readRawBody(request, limitBytes)
+              if (buffer.length === 0) throw new Error('上传的文件是空的')
+              let ext = extname(rawName).toLowerCase()
+              if (!/^\.[a-z0-9]{1,8}$/.test(ext)) ext = kind === 'video' ? '.mp4' : kind === 'audio' ? '.mp3' : '.png'
+              const displayName = basename(String(rawName).replace(/[\\/]/g, '_')).slice(0, 120) || 'upload' + ext
+              await mkdir(UPLOAD_DIR, { recursive: true })
+              const file = join(UPLOAD_DIR, makeId('up') + ext)
+              await writeFile(file, buffer)
+              json(response, 200, {
+                ok: true,
+                upload: {
+                  id: basename(file, ext),
+                  name: displayName,
+                  kind,
+                  bytes: buffer.length,
+                  path: file,
+                  mime: mimeOfExt(file),
+                  url: SLOT_ROUTE + '/upload-file?id=' + encodeURIComponent(basename(file, ext)),
+                },
+              })
+            } catch (error) {
+              json(response, 400, { ok: false, error: String(error?.message || error) })
+            }
+          }),
+        }
+
+        /* ---- upload-file: GET ?id=up_… → preview uploaded reference files ---- */
+        const uploadFileRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/upload-file',
+          handler: (request, response) => {
+            ;(async () => {
+              try {
+                const url = new URL(String(request?.url ?? ''), 'http://127.0.0.1')
+                const id = url.searchParams.get('id') || ''
+                if (!/^up_[a-z0-9]+$/i.test(id)) {
+                  response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
+                  response.end('not found')
+                  return
+                }
+                const names = await readdir(UPLOAD_DIR).catch(() => [])
+                const found = names.find((name) => name.startsWith(id + '.'))
+                const file = found ? join(UPLOAD_DIR, found) : ''
+                const info = file !== '' ? await stat(file).catch(() => null) : null
+                if (!info || !info.isFile()) {
+                  response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
+                  response.end('not found')
+                  return
+                }
+                response.writeHead(200, {
+                  'content-type': mimeOfExt(file),
+                  'content-length': info.size,
+                  'cache-control': 'private, max-age=3600',
+                })
+                if (request.method === 'HEAD') {
+                  response.end()
+                  return
+                }
+                const stream = createReadStream(file)
+                stream.on('error', () => {
+                  try {
+                    response.end()
+                  } catch {
+                    /* ignore */
+                  }
+                })
+                stream.pipe(response)
+              } catch {
+                try {
+                  response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
+                  response.end('not found')
+                } catch {
+                  /* ignore */
+                }
+              }
+            })()
+          },
+        }
+
+        /* ---- generate: POST {mode, prompt, images[], video, …} (workbench) ---- */
+        const generateRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/generate',
+          handler: guardedMutation(async (request, response) => {
+            try {
+              if (request.method !== 'POST') {
+                json(response, 405, { ok: false, error: 'method not allowed' })
+                return
+              }
+              const body = await readJson(request, 4 * 1024 * 1024)
+              const config = await loadConfig()
+              const mode = typeof body?.mode === 'string' ? body.mode : ''
+              const prompt = typeof body?.prompt === 'string' ? body.prompt : ''
+              if (!['t2i', 'i2i', 't2v', 'i2v', 'v2v'].includes(mode)) throw new Error('mode 必须是 t2i / i2i / t2v / i2v / v2v')
+              const images = Array.isArray(body?.images) ? body.images.filter((item) => item && typeof item === 'object') : []
+              const removeWatermark = body?.keepWatermark === true ? false : config.removeWatermark !== false
+
+              if (mode === 't2i' || mode === 'i2i') {
+                const references = images
+                  .filter((item) => !item.role || item.role === 'reference_image' || item.role === 'reference')
+                  .map((item) => item)
+                if (mode === 'i2i' && references.length === 0) throw new Error('图生图至少需要一张参考图')
+                const result = await runImageGeneration({
+                  config,
+                  prompt,
+                  size: typeof body?.size === 'string' && body.size.trim() !== '' ? body.size.trim() : config.size,
+                  model: typeof body?.model === 'string' && body.model.trim() !== '' ? body.model.trim() : config.model,
+                  references,
+                  removeWatermark,
+                  dir: resolveWorkbenchDir(config),
+                  cwd: '',
+                  sessionId: '',
+                  source: 'workbench',
+                })
+                json(response, 200, { ok: true, asset: publicAsset(result.asset) })
+                return
+              }
+
+              const byRole = (role) => images.filter((item) => item.role === role)
+              const firstFrame = body?.firstFrame ?? byRole('first_frame')[0] ?? body?.first_frame
+              const lastFrame = body?.lastFrame ?? byRole('last_frame')[0] ?? body?.last_frame
+              const referenceImages = [...byRole('reference_image'), ...byRole('reference')]
+              const referenceVideo = body?.video ?? body?.referenceVideo ?? null
+              const referenceAudio = body?.audio ?? body?.referenceAudio ?? null
+              if (mode === 'i2v' && !firstFrame && !lastFrame && referenceImages.length === 0) {
+                throw new Error('图生视频至少需要一张首帧图片（或参考图）')
+              }
+              if (mode === 'v2v' && !referenceVideo) throw new Error('视频生视频需要一段参考视频')
+              const { task } = await startVideoTask({
+                config,
+                prompt,
+                firstFrame,
+                lastFrame,
+                referenceImages,
+                referenceVideo,
+                referenceAudio,
+                model: typeof body?.model === 'string' && body.model.trim() !== '' ? body.model.trim() : undefined,
+                resolution: typeof body?.resolution === 'string' && body.resolution.trim() !== '' ? body.resolution.trim() : undefined,
+                ratio: typeof body?.ratio === 'string' && body.ratio.trim() !== '' ? body.ratio.trim() : undefined,
+                duration: typeof body?.duration === 'number' && Number.isFinite(body.duration) ? body.duration : undefined,
+                removeWatermark,
+                dir: resolveWorkbenchDir(config),
+                cwd: '',
+                sessionId: '',
+                source: 'workbench',
+              })
+              json(response, 200, { ok: true, task: publicTask(task) })
+            } catch (error) {
+              json(response, 200, { ok: false, error: String(error?.message || error) })
+            }
+          }),
+        }
+
+        /* ---- tasks: GET → recent video tasks (refreshes active ones) ---- */
+        const tasksRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/tasks',
+          handler: (request, response) => {
+            ;(async () => {
+              try {
+                const list = await taskStore.list()
+                for (const task of list.slice(0, 12)) {
+                  if (isTerminalVideoStatus(task.status)) continue
+                  if (Date.now() - (Number(task.lastCheckedAt) || 0) < 2500) continue
+                  await refreshVideoTask(task).catch(() => {})
+                }
+                const fresh = await taskStore.list()
+                json(response, 200, { ok: true, tasks: fresh.slice(0, 40).map(publicTask) })
+              } catch (error) {
+                json(response, 500, { ok: false, error: String(error?.message || error) })
+              }
+            })()
+          },
+        }
+
+        /* ---- cancel one video task ---- */
+        const taskCancelRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/tasks/cancel',
+          handler: guardedMutation(async (request, response) => {
+            try {
+              if (request.method !== 'POST') {
+                json(response, 405, { ok: false, error: 'method not allowed' })
+                return
+              }
+              const body = await readJson(request, 1024 * 1024)
+              const id = typeof body?.id === 'string' ? body.id : ''
+              const task = await taskStore.get(id)
+              if (!task) throw new Error('任务不存在')
+              if (isTerminalVideoStatus(task.status)) {
+                json(response, 200, { ok: true, task: publicTask(task) })
+                return
+              }
+              const config = await loadConfig()
+              try {
+                await cancelVideoTask({ baseURL: config.baseURL, apiKey: resolveApiKey(config), taskId: task.providerTaskId })
+              } catch (error) {
+                json(response, 200, { ok: false, error: '取消失败：' + String(error?.message || error) })
+                return
+              }
+              const updated = await taskStore.update(id, { status: 'cancelled', error: '已取消', lastCheckedAt: Date.now() })
+              json(response, 200, { ok: true, task: publicTask(updated) })
+            } catch (error) {
+              json(response, 200, { ok: false, error: String(error?.message || error) })
+            }
+          }),
+        }
+
+        /* ---- remote models: GET → provider /models with modality hints ---- */
+        const remoteModelsRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/remote-models',
+          handler: (request, response) => {
+            ;(async () => {
+              try {
+                const config = await loadConfig()
+                const apiKey = resolveApiKey(config)
+                const baseURL = asString(config.baseURL).replace(/\/+$/, '')
+                if (baseURL === '') throw new Error('baseURL 为空')
+                const probe = await fetch(baseURL + '/models', {
+                  headers: { authorization: 'Bearer ' + apiKey },
+                  signal: AbortSignal.timeout(15000),
+                })
+                const text = await probe.text()
+                let payload = null
+                try {
+                  payload = JSON.parse(text)
+                } catch {
+                  payload = null
+                }
+                if (!probe.ok) throw new Error(`HTTP ${probe.status}：${payload?.error?.message || text.slice(0, 200)}`)
+                const list = Array.isArray(payload?.data) ? payload.data : []
+                const models = []
+                for (const model of list) {
+                  const id = typeof model?.id === 'string' ? model.id : ''
+                  if (id === '') continue
+                  const outs = Array.isArray(model?.output_modalities)
+                    ? model.output_modalities
+                    : Array.isArray(model?.output)
+                      ? model.output
+                      : []
+                  const ins = Array.isArray(model?.input_modalities) ? model.input_modalities : []
+                  models.push({
+                    id,
+                    image: outs.includes('image') || isImageModelName(id),
+                    video: outs.includes('video') || isVideoModelName(id),
+                    inputs: ins,
+                    outputs: outs,
+                  })
+                }
+                json(response, 200, { ok: true, models })
+              } catch (error) {
+                json(response, 200, { ok: false, error: String(error?.message || error) })
+              }
+            })()
+          },
+        }
+
+        const routes = [
+          ['state', stateRoute],
+          ['config', configRoute],
+          ['test', testRoute],
+          ['image', imageRoute],
+          ['cost', costRoute],
+          ['models', modelsRoute],
+          ['price', priceRoute],
+          ['assets', assetsRoute],
+          ['assets/delete', assetDeleteRoute],
+          ['assets/reveal', assetRevealRoute],
+          ['assets/move', assetMoveRoute],
+          ['assets/archive', assetArchiveRoute],
+          ['folders', foldersRoute],
+          ['media', mediaRoute],
+          ['upload', uploadRoute],
+          ['upload-file', uploadFileRoute],
+          ['generate', generateRoute],
+          ['tasks', tasksRoute],
+          ['tasks/cancel', taskCancelRoute],
+          ['remote-models', remoteModelsRoute],
+        ]
+        const registeredDisposers = []
         const register = () => {
-          try {
-            disposeState = scoped.webServer.register(stateRoute)
-          } catch (error) {
-            log('state route registration failed:', error)
-          }
-          try {
-            disposeConfig = scoped.webServer.register(configRoute)
-          } catch (error) {
-            log('config route registration failed:', error)
-          }
-          try {
-            disposeTest = scoped.webServer.register(testRoute)
-          } catch (error) {
-            log('test route registration failed:', error)
-          }
-          try {
-            disposeImage = scoped.webServer.register(imageRoute)
-          } catch (error) {
-            log('image route registration failed:', error)
-          }
-          try {
-            disposeCost = scoped.webServer.register(costRoute)
-          } catch (error) {
-            log('cost route registration failed:', error)
-          }
-          try {
-            disposeModels = scoped.webServer.register(modelsRoute)
-          } catch (error) {
-            log('models route registration failed:', error)
-          }
-          try {
-            disposePrice = scoped.webServer.register(priceRoute)
-          } catch (error) {
-            log('price route registration failed:', error)
+          for (const [label, route] of routes) {
+            try {
+              const disposeRoute = scoped.webServer.register(route)
+              if (typeof disposeRoute === 'function') registeredDisposers.push(disposeRoute)
+            } catch (error) {
+              log(label + ' route registration failed:', error)
+            }
           }
           return () => {
-            for (const d of [disposeState, disposeConfig, disposeTest, disposeImage, disposeCost, disposeModels, disposePrice]) {
+            while (registeredDisposers.length > 0) {
+              const disposeRoute = registeredDisposers.pop()
               try {
-                if (typeof d === 'function') d()
+                disposeRoute()
               } catch {
                 /* already gone */
               }
@@ -1305,11 +2593,17 @@ export function apply(ctx) {
   try {
     if (typeof ctx?.inject === 'function') {
       ctx.inject(['tools'], (scoped) => {
-        try {
-          const toolDispose = registerTool(scoped, ctx)
-          if (typeof toolDispose === 'function') disposers.push(toolDispose)
-        } catch (error) {
-          log('tool installation failed:', error)
+        for (const [label, install] of [
+          ['generate_image', () => registerTool(scoped, ctx)],
+          ['generate_video', () => registerVideoTool(scoped)],
+          ['list_media_assets', () => registerAssetListTool(scoped)],
+        ]) {
+          try {
+            const toolDispose = install()
+            if (typeof toolDispose === 'function') disposers.push(toolDispose)
+          } catch (error) {
+            log(label + ' installation failed:', error)
+          }
         }
         try {
           registerGuard(scoped)
@@ -1326,7 +2620,24 @@ export function apply(ctx) {
   } catch (error) {
     log('route installation failed:', error)
   }
+  let timer = null
+  try {
+    timer = setInterval(() => {
+      pollActiveVideoTasks().catch(() => {})
+    }, VIDEO_POLL_MS)
+    if (typeof timer.unref === 'function') timer.unref()
+  } catch (error) {
+    log('video poller start failed:', error)
+  }
   return () => {
+    if (timer !== null) {
+      try {
+        clearInterval(timer)
+      } catch {
+        /* ignore */
+      }
+      timer = null
+    }
     for (const dispose of disposers) {
       try {
         dispose()

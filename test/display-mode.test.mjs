@@ -63,7 +63,7 @@ let captured = null
 const scoped = {
   tools: {
     register(definition) {
-      captured = definition
+      if (definition?.name === 'generate_image') captured = definition
       return () => {}
     },
     guard() {},

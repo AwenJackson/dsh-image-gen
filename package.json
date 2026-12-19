@@ -1,7 +1,7 @@
 {
   "name": "dsh-image-gen",
-  "version": "0.1.1",
-  "description": "生图插件：在输入框加「生图」开关，开启后模型可按你的话直接出图；设置页配置 OpenAI Images 兼容生图 API（默认 ModelGo / 火山 Seedream，也支持 OpenAI 或自填 baseURL）。",
+  "version": "0.2.0",
+  "description": "生图 / 视频插件：在输入框加「生图/视频」开关，支持文生图、图生图、文生视频、图生视频、视频生视频；侧栏「媒体工作台」统一管理素材与任务；设置页配置 OpenAI Images 兼容生图 API（默认 ModelGo / 火山 Seedream）与视频 API（默认 ModelGo / Seedance）。",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -12,6 +12,8 @@
   },
   "files": [
     "index.js",
+    "engine.js",
+    "store.js",
     "client.js",
     "cordis.patch.yml",
     "locale",
@@ -44,15 +46,21 @@
     "dsh": ">=0.2.2-0 <0.3.0-0 || >=0.3.0-0 <0.4.0-0"
   },
   "scripts": {
-    "check": "node --check index.js && node --check client.js",
-    "test": "node test/settings.test.mjs && node test/tool-output.test.mjs && node test/tool-card.test.mjs && node test/display-mode.test.mjs"
+    "check": "node --check index.js && node --check engine.js && node --check store.js && node --check client.js",
+    "test": "node test/settings.test.mjs && node test/tool-output.test.mjs && node test/tool-card.test.mjs && node test/display-mode.test.mjs && node --test test/engine.test.mjs test/workbench-api.test.mjs"
   },
   "keywords": [
     "dsh-plugin",
     "image-generation",
+    "video-generation",
     "openai-images",
     "seedream",
-    "text-to-image"
+    "seedance",
+    "image-to-image",
+    "text-to-image",
+    "text-to-video",
+    "image-to-video",
+    "video-to-video"
   ],
   "repository": {
     "type": "git",

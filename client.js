@@ -34,6 +34,22 @@ window.__ModuleLoader__.load({
     var COST_PATH = ROUTE + "/cost";
     var MODELS_PATH = ROUTE + "/models";
     var PRICE_PATH = ROUTE + "/price";
+    var ASSETS_PATH = ROUTE + "/assets";
+    var ASSET_DELETE_PATH = ROUTE + "/assets/delete";
+    var ASSET_REVEAL_PATH = ROUTE + "/assets/reveal";
+    var ASSET_MOVE_PATH = ROUTE + "/assets/move";
+    var FOLDERS_PATH = ROUTE + "/folders";
+    var ASSETS_ARCHIVE_PATH = ROUTE + "/assets/archive";
+    var UPLOAD_PATH = ROUTE + "/upload";
+    var GENERATE_PATH = ROUTE + "/generate";
+    var TASKS_PATH = ROUTE + "/tasks";
+    var TASK_CANCEL_PATH = ROUTE + "/tasks/cancel";
+    var REMOTE_MODELS_PATH = ROUTE + "/remote-models";
+
+    var WORKBENCH_PANEL_ID = "dsh-media-workbench";
+    var WORKBENCH_PANEL_ORDER = 22;
+    var MAX_IMAGE_REFS = 8;
+    var MAX_VIDEO_REFS = 4;
 
     var STYLE_ID = "dsh-image-gen-style-v2";
 
@@ -42,6 +58,104 @@ window.__ModuleLoader__.load({
       // 拒成 401/404，所以这里不走 /api 前缀。
       return path;
     }
+
+    var WORKBENCH_CSS = [
+      ".dmg-wb { box-sizing: border-box; width: 100%; min-width: 0; height: 100%; overflow: auto; padding: 24px 28px 48px; color: var(--dsw-alias-label-primary, #111); font-size: 13px; line-height: 1.55; background: rgba(255,255,255,.72); backdrop-filter: blur(22px) saturate(1.1); }",
+      "body[data-ds-dark-theme] .dmg-wb { background: rgba(12,15,22,.62); }",
+      ".dmg-wb *, .dmg-wb *::before, .dmg-wb *::after { box-sizing: border-box; }",
+      ".dmg-wb-inner { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }",
+      ".dmg-wb-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }",
+      ".dmg-wb-title { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: .2px; }",
+      ".dmg-wb-sub { margin: 4px 0 0; color: var(--dsw-alias-label-secondary, #666); font-size: 13px; }",
+      ".dmg-wb-dirbox { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; min-width: 0; max-width: 100%; }",
+      ".dmg-wb-dir { font-size: 12px; color: var(--dsw-alias-label-secondary, #666); max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
+      ".dmg-wb-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--dsw-alias-bg-subtle, rgba(127,127,127,.10)); align-self: flex-start; }",
+      ".dmg-wb-tab { border: none; background: transparent; padding: 6px 16px; border-radius: 8px; font: inherit; font-weight: 500; font-size: 13px; cursor: pointer; color: var(--dsw-alias-label-secondary, #666); }",
+      ".dmg-wb-tab[data-on='1'] { background: var(--dsw-alias-bg-base, #fff); color: var(--dsw-alias-label-primary, #111); box-shadow: 0 1px 2px rgba(0,0,0,.12); }",
+      ".dmg-panel { border: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.25)); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; background: var(--dsw-alias-bg-base, transparent); }",
+      ".dmg-modes { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }",
+      ".dmg-chip { border: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.28)); background: transparent; color: var(--dsw-alias-label-secondary, #666); font: inherit; font-size: 12px; font-weight: 500; padding: 4px 12px; border-radius: 999px; cursor: pointer; }",
+      ".dmg-chip[data-on='1'] { border-color: var(--dsw-alias-brand-primary, #4a6cf7); color: var(--dsw-alias-brand-primary, #4a6cf7); background: var(--dsw-alias-brand-soft, rgba(74,108,247,.08)); }",
+      ".dmg-textarea { width: 100%; min-height: 84px; resize: vertical; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1, #d0d0d0); background: var(--dsw-alias-bg-base, #fff); color: inherit; font: inherit; font-size: 13px; line-height: 1.6; }",
+      ".dmg-input, .dmg-select { height: 32px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l1, #d0d0d0); background: var(--dsw-alias-bg-base, #fff); color: inherit; font: inherit; font-size: 13px; min-width: 0; }",
+      ".dmg-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }",
+      ".dmg-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 120px; }",
+      ".dmg-field > span { font-size: 12px; color: var(--dsw-alias-label-secondary, #666); }",
+      ".dmg-btn { cursor: pointer; font: inherit; font-size: 13px; font-weight: 500; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l1, #d0d0d0); background: transparent; color: var(--dsw-alias-label-primary, #111); white-space: nowrap; }",
+      ".dmg-btn:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }",
+      ".dmg-btn.primary { background: #3b82f6; border-color: #3b82f6; color: #fff; }",
+      ".dmg-btn.primary:disabled { opacity: .55; cursor: default; }",
+      ".dmg-btn.ghost { font-size: 12px; padding: 4px 10px; }",
+      ".dmg-link { border: none; background: transparent; padding: 0; font: inherit; font-size: 12px; color: var(--dsw-alias-brand-primary, #4a6cf7); cursor: pointer; }",
+      ".dmg-link:hover { text-decoration: underline; }",
+      ".dmg-link.danger { color: var(--dsw-alias-state-danger-primary, #b42318); }",
+      ".dmg-muted { color: var(--dsw-alias-label-secondary, #888); font-size: 12px; }",
+      ".dmg-notice { padding: 8px 12px; border-radius: 10px; font-size: 13px; line-height: 1.5; word-break: break-word; }",
+      ".dmg-notice.ok { background: var(--dsw-alias-state-success-soft, rgba(46,125,50,.10)); color: var(--dsw-alias-state-success-primary, #2e7d32); }",
+      ".dmg-notice.err { background: var(--dsw-alias-state-danger-soft, rgba(200,40,40,.10)); color: var(--dsw-alias-state-danger-primary, #b42318); }",
+      ".dmg-refs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }",
+      ".dmg-ref { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 4px 4px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.28)); background: var(--dsw-alias-bg-subtle, rgba(127,127,127,.06)); max-width: 220px; }",
+      ".dmg-ref img { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; flex-shrink: 0; display: block; }",
+      ".dmg-ref-file { width: 40px; height: 40px; border-radius: 6px; display: flex; align-items: center; justify-content: center; background: rgba(127,127,127,.18); font-size: 11px; flex-shrink: 0; }",
+      ".dmg-ref-name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 110px; }",
+      ".dmg-ref-x { border: none; background: transparent; cursor: pointer; color: inherit; opacity: .6; font-size: 15px; line-height: 1; padding: 0 2px; }",
+      ".dmg-ref-x:hover { opacity: 1; }",
+      ".dmg-slots { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }",
+      ".dmg-slot { display: flex; flex-direction: column; gap: 4px; }",
+      ".dmg-slot-label { font-size: 12px; color: var(--dsw-alias-label-secondary, #666); }",
+      ".dmg-slot-empty { display: flex; gap: 6px; }",
+      ".dmg-section-title { font-size: 13px; font-weight: 600; }",
+      ".dmg-tasks { border: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.25)); border-radius: 14px; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }",
+      ".dmg-task { display: flex; gap: 10px; justify-content: space-between; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.18)); }",
+      ".dmg-task:first-of-type { border-top: none; }",
+      ".dmg-task-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; flex: 1; }",
+      ".dmg-task-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; }",
+      ".dmg-task-mode { font-weight: 500; }",
+      ".dmg-task-meta { color: var(--dsw-alias-label-secondary, #666); }",
+      ".dmg-task-prompt { font-size: 12px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }",
+      ".dmg-task-error { font-size: 12px; color: var(--dsw-alias-state-danger-primary, #b42318); word-break: break-word; }",
+      ".dmg-status-chip { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: rgba(127,127,127,.14); white-space: nowrap; }",
+      ".dmg-status-chip[data-state='succeeded'] { background: var(--dsw-alias-state-success-soft, rgba(46,125,50,.12)); color: var(--dsw-alias-state-success-primary, #2e7d32); }",
+      ".dmg-status-chip[data-state='failed'], .dmg-status-chip[data-state='cancelled'] { background: var(--dsw-alias-state-danger-soft, rgba(200,40,40,.10)); color: var(--dsw-alias-state-danger-primary, #b42318); }",
+      ".dmg-status-chip[data-state='running'], .dmg-status-chip[data-state='queued'] { background: var(--dsw-alias-brand-soft, rgba(74,108,247,.10)); color: var(--dsw-alias-brand-primary, #4a6cf7); }",
+      ".dmg-lib-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }",
+      ".dmg-lib-actions { display: flex; gap: 6px; align-items: center; }",
+      ".dmg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }",
+      ".dmg-asset { display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; border: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.25)); background: var(--dsw-alias-bg-base, transparent); min-width: 0; }",
+      ".dmg-asset-media { background: rgba(127,127,127,.10); display: flex; align-items: center; justify-content: center; min-height: 120px; max-height: 260px; overflow: hidden; }",
+      ".dmg-asset-media img, .dmg-asset-media video { display: block; width: 100%; height: auto; max-height: 260px; object-fit: contain; }",
+      ".dmg-asset-media a { display: block; width: 100%; line-height: 0; }",
+      ".dmg-asset-body { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 12px; min-width: 0; }",
+      ".dmg-asset-prompt { font-size: 13px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }",
+      ".dmg-asset-meta { font-size: 11px; color: var(--dsw-alias-label-secondary, #666); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
+      ".dmg-asset-time { font-size: 11px; color: var(--dsw-alias-label-secondary, #888); opacity: .8; }",
+      ".dmg-asset-actions { display: flex; gap: 10px; flex-wrap: wrap; padding-top: 4px; }",
+      ".dmg-empty { padding: 24px 8px; text-align: center; color: var(--dsw-alias-label-secondary, #666); font-size: 13px; }",
+      ".dmg-modal { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 24px; }",
+      ".dmg-modal-panel { width: min(720px, 100%); max-height: min(78vh, 640px); overflow: auto; background: var(--dsw-alias-bg-base, #fff); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.25)); box-shadow: 0 12px 40px rgba(0,0,0,.25); }",
+      ".dmg-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }",
+      ".dmg-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }",
+      ".dmg-picker-item { display: flex; flex-direction: column; gap: 4px; padding: 0; border: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.25)); border-radius: 10px; overflow: hidden; background: transparent; cursor: pointer; text-align: left; font: inherit; color: inherit; }",
+      ".dmg-picker-item img, .dmg-picker-item video { display: block; width: 100%; height: 96px; object-fit: cover; background: rgba(127,127,127,.10); }",
+      ".dmg-picker-item span { font-size: 11px; padding: 6px 8px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
+      ".dmg-folders { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }",
+      ".dmg-folder-chip { border: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.28)); background: transparent; color: var(--dsw-alias-label-secondary, #666); font: inherit; font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 8px; cursor: pointer; }",
+      ".dmg-folder-chip[data-on='1'] { border-color: var(--dsw-alias-brand-primary, #4a6cf7); color: var(--dsw-alias-brand-primary, #4a6cf7); background: var(--dsw-alias-brand-soft, rgba(74,108,247,.08)); }",
+      ".dmg-folder-chip:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.05)); }",
+      ".dmg-folder-input { height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l1, #d0d0d0); background: var(--dsw-alias-bg-base, #fff); color: inherit; font: inherit; font-size: 12px; width: 140px; }",
+      ".dmg-asset-open { border: none; padding: 0; margin: 0; background: transparent; cursor: zoom-in; display: block; width: 100%; line-height: 0; }",
+      ".dmg-asset-open img { display: block; width: 100%; height: auto; max-height: 260px; object-fit: contain; }",
+      ".dmg-folder-select { height: 24px; max-width: 120px; padding: 0 4px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.28)); background: var(--dsw-alias-bg-base, #fff); color: inherit; font: inherit; font-size: 11px; }",
+      ".dmg-lightbox { position: fixed; inset: 0; z-index: 80; background: rgba(8,10,16,.92); display: flex; flex-direction: column; }",
+      ".dmg-lightbox-bar { order: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 20px 14px; color: #fff; font-size: 12px; flex-wrap: wrap; border-top: 1px solid rgba(255,255,255,.12); }",
+      ".dmg-lightbox-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }",
+      ".dmg-lightbox-btn { cursor: pointer; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08); color: #fff; border-radius: 8px; font: inherit; font-size: 12px; padding: 4px 10px; text-decoration: none; }",
+      ".dmg-lightbox-btn:hover { background: rgba(255,255,255,.18); }",
+      ".dmg-lightbox-btn:disabled { opacity: .35; cursor: default; }",
+      ".dmg-lightbox-stage { order: 1; flex: 1; min-height: 0; overflow: auto; display: flex; padding: 44px 20px 16px; }",
+      ".dmg-lightbox-img { margin: auto; display: block; border-radius: 6px; box-shadow: 0 8px 40px rgba(0,0,0,.5); background: rgba(255,255,255,.04); }",
+      ".dmg-lightbox-caption { order: 2; padding: 0 20px 10px; color: rgba(255,255,255,.78); font-size: 12px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
+    ].join("\n");
 
     var CSS = [
       ".dsh-image-gen-pill {",
@@ -69,6 +183,7 @@ window.__ModuleLoader__.load({
       ".dsh-image-gen-pill[data-busy='1'] { opacity: 0.65; cursor: default; }",
       ".dsh-image-gen-settings { padding: 24px 16px; max-width: 640px; display: flex; flex-direction: column; gap: 16px; }",
       ".dsh-image-gen-settings h2 { margin: 0; font-size: 17px; font-weight: 600; color: var(--dsw-alias-label-primary, #111); }",
+      ".dsh-image-gen-h3 { margin: 10px 0 0; padding-top: 12px; border-top: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.2)); font-size: 14px; font-weight: 600; color: var(--dsw-alias-label-primary, #111); }",
       ".dsh-image-gen-settings p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--dsw-alias-label-secondary, #666); }",
       ".dsh-image-gen-field { display: flex; flex-direction: column; gap: 6px; }",
       ".dsh-image-gen-field label { font-size: 13px; font-weight: 500; color: var(--dsw-alias-label-primary, #111); }",
@@ -83,7 +198,7 @@ window.__ModuleLoader__.load({
       ".dsh-image-gen-btn {",
       "  cursor: pointer; font: inherit; font-size: 13px; font-weight: 500;",
       "  padding: 7px 16px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l1, #d0d0d0);",
-      "  background: var(--dsw-alias-brand-primary, #4a6cf7); color: #fff;",
+      "  background: #3b82f6; border-color: #3b82f6; color: #fff;",
       "}",
       ".dsh-image-gen-btn.secondary { background: transparent; color: var(--dsw-alias-label-primary, #111); }",
       ".dsh-image-gen-btn:disabled { opacity: 0.55; cursor: default; }",
@@ -121,7 +236,7 @@ window.__ModuleLoader__.load({
       "  font-size: 13px; color: inherit; opacity: .8;",
       "}",
       ".dsh-image-gen-toolrow[data-state='error'] { color: var(--dsw-alias-state-danger-primary, #b42318); opacity: 1; }",
-    ].join("\n");
+    ].concat(WORKBENCH_CSS).join("\n");
 
     function installStyles() {
       try {
@@ -220,8 +335,8 @@ window.__ModuleLoader__.load({
 
       var on = enabled === true;
       var title = on
-        ? "生图已开启：模型会按你的话直接出图（在「设置 → 生图」里配置接口）"
-        : "生图已关闭：点击开启，模型就能按你的话出图";
+        ? "生图/视频已开启：模型会按你的话直接出图或出视频（在「设置 → 生图 / 视频」里配置接口，也可以打开侧栏的媒体工作台）"
+        : "生图/视频已关闭：点击开启，模型就能按你的话出图或出视频";
 
       return React.createElement(
         "button",
@@ -234,7 +349,7 @@ window.__ModuleLoader__.load({
           onClick: toggle,
         },
         React.createElement("span", { className: "dsh-image-gen-dot" }),
-        React.createElement("span", { className: "dsh-image-gen-label" }, "生图"),
+        React.createElement("span", { className: "dsh-image-gen-label" }, "生图/视频"),
       );
     }
 
@@ -256,6 +371,11 @@ window.__ModuleLoader__.load({
         pricePerImage: 0.2,
         removeWatermark: true,
         displayMode: "both",
+        videoModel: "",
+        videoResolution: "720p",
+        videoDuration: 5,
+        videoRatio: "16:9",
+        outputDir: "",
       });
       var form = formPair[0];
       var setForm = formPair[1];
@@ -328,6 +448,11 @@ window.__ModuleLoader__.load({
                 pricePerImage: body.config.pricePerImage,
                 removeWatermark: body.config.removeWatermark !== false,
                 displayMode: typeof body.config.displayMode === "string" ? body.config.displayMode : "both",
+                videoModel: typeof body.config.videoModel === "string" ? body.config.videoModel : "",
+                videoResolution: typeof body.config.videoResolution === "string" ? body.config.videoResolution : "720p",
+                videoDuration: typeof body.config.videoDuration === "number" ? body.config.videoDuration : 5,
+                videoRatio: typeof body.config.videoRatio === "string" ? body.config.videoRatio : "16:9",
+                outputDir: typeof body.config.outputDir === "string" ? body.config.outputDir : "",
               });
               setLoaded(body);
               loadPrice(body.config.model);
@@ -438,6 +563,7 @@ window.__ModuleLoader__.load({
           baseURL: preset.baseURL,
           model: preset.model,
           apiKeyEnv: preset.apiKeyEnv,
+          videoModel: preset.videoModel || "",
         });
         loadPrice(preset.model);
       }
@@ -448,7 +574,7 @@ window.__ModuleLoader__.load({
         postJson(CONFIG_PATH, { config: form })
           .then(function (body) {
             if (body !== null && body !== undefined && body.ok === true) {
-              setStatus({ ok: true, text: "已保存。开着的会话里，下一次出图就用新配置。" });
+              setStatus({ ok: true, text: "已保存。开着的会话里，下一次出图 / 出视频就用新配置。" });
               loadCost();
               loadPrice(form.model);
             } else {
@@ -497,11 +623,11 @@ window.__ModuleLoader__.load({
       return React.createElement(
         "div",
         { className: "dsh-image-gen-settings" },
-        React.createElement("h2", null, "生图"),
+        React.createElement("h2", null, "生图 / 视频"),
         React.createElement(
           "p",
           null,
-          "点开输入框下方的「生图」按钮后，把你想画的东西直接说给模型，它就会调用这里的图片 API 出图，图片会出现在对话里。",
+          "点开输入框下方的「生图/视频」按钮后，把你想画的东西说给模型，它会调用这里的接口出图或出视频；也可以打开侧栏的「媒体工作台」手动操作：文生图、图生图、文生视频、图生视频、视频生视频，所有作品统一收在素材库里。",
         ),
         React.createElement(
           "div",
@@ -671,6 +797,79 @@ window.__ModuleLoader__.load({
             "会话正文：回复里直接铺开大图；思考：展开「已完成 · 已调用工具」后看到的卡片。悬停预览是 DSH 自带的，不受这里控制。",
           ),
         ),
+        React.createElement("h3", { className: "dsh-image-gen-h3" }, "视频"),
+        React.createElement(
+          "div",
+          { className: "dsh-image-gen-field" },
+          React.createElement("label", null, "视频模型"),
+          React.createElement("input", {
+            type: "text",
+            value: form.videoModel,
+            spellCheck: false,
+            placeholder: "doubao-seedance-2.0-fast",
+            onChange: function (event) { patchForm({ videoModel: event.target.value }); },
+          }),
+          React.createElement("small", null, "用于「文生视频 / 图生视频 / 视频生视频」。ModelGo 默认 doubao-seedance-2.0-fast（支持参考视频，最便宜）；留空则用服务商默认的。"),
+        ),
+        React.createElement(
+          "div",
+          { className: "dsh-image-gen-row" },
+          React.createElement(
+            "div",
+            { className: "dsh-image-gen-field", style: { flex: "0 0 110px" } },
+            React.createElement("label", null, "视频分辨率"),
+            React.createElement(
+              "select",
+              { value: form.videoResolution, onChange: function (event) { patchForm({ videoResolution: event.target.value }); } },
+              React.createElement("option", { value: "480p" }, "480p"),
+              React.createElement("option", { value: "720p" }, "720p"),
+              React.createElement("option", { value: "1080p" }, "1080p"),
+            ),
+          ),
+          React.createElement(
+            "div",
+            { className: "dsh-image-gen-field", style: { flex: "0 0 110px" } },
+            React.createElement("label", null, "画面比例"),
+            React.createElement(
+              "select",
+              { value: form.videoRatio, onChange: function (event) { patchForm({ videoRatio: event.target.value }); } },
+              React.createElement("option", { value: "16:9" }, "16:9"),
+              React.createElement("option", { value: "9:16" }, "9:16"),
+              React.createElement("option", { value: "1:1" }, "1:1"),
+              React.createElement("option", { value: "4:3" }, "4:3"),
+              React.createElement("option", { value: "3:4" }, "3:4"),
+              React.createElement("option", { value: "21:9" }, "21:9"),
+            ),
+          ),
+          React.createElement(
+            "div",
+            { className: "dsh-image-gen-field", style: { flex: "0 0 110px" } },
+            React.createElement("label", null, "视频时长（秒）"),
+            React.createElement("input", {
+              type: "number",
+              min: "1",
+              max: "60",
+              value: form.videoDuration,
+              onChange: function (event) {
+                var raw = event.target.value;
+                patchForm({ videoDuration: raw === "" ? "" : Number(raw) });
+              },
+            }),
+          ),
+        ),
+        React.createElement(
+          "div",
+          { className: "dsh-image-gen-field" },
+          React.createElement("label", null, "素材输出目录"),
+          React.createElement("input", {
+            type: "text",
+            value: form.outputDir,
+            spellCheck: false,
+            placeholder: "留空 = 插件数据目录/media",
+            onChange: function (event) { patchForm({ outputDir: event.target.value }); },
+          }),
+          React.createElement("small", null, "图片、视频和素材库都存到这个目录（支持 ~ 开头）；留空则用 插件数据目录/media。改完对后续生成立即生效。"),
+        ),
         React.createElement(
           "div",
           { className: "dsh-image-gen-row" },
@@ -694,11 +893,14 @@ window.__ModuleLoader__.load({
                 null,
                 "累计生成 " +
                   ((cost.total && cost.total.count) || 0) +
-                  " 张，约 ¥" +
+                  " 张图片，约 ¥" +
                   Number((cost.total && cost.total.cost) || 0).toFixed(2) +
                   "（按 ¥" +
                   Number(cost.pricePerImage || 0).toFixed(2) +
-                  "/张计）",
+                  "/张计）" +
+                  ((cost.total && cost.total.videoCount) > 0
+                    ? "；视频 " + cost.total.videoCount + " 个，约 ¥" + Number((cost.total && cost.total.videoCost) || 0).toFixed(2) + "（估算，以服务商账单为准）"
+                    : ""),
               ),
               React.createElement(
                 "small",
@@ -885,24 +1087,1634 @@ window.__ModuleLoader__.load({
     }
 
     /* ------------------------------------------------------------------ *
-     * registration
+     * media workbench: sidebar page with t2i / i2i / t2v / i2v / v2v + library
      * ------------------------------------------------------------------ */
 
-    function registerToolCard(ctx) {
+    function isTaskActive(status) {
+      return status !== "succeeded" && status !== "failed" && status !== "cancelled";
+    }
+
+    function mediaModeText(mode) {
+      if (mode === "t2i") return "文生图";
+      if (mode === "i2i") return "图生图";
+      if (mode === "t2v") return "文生视频";
+      if (mode === "i2v") return "图生视频";
+      if (mode === "v2v") return "视频生视频";
+      return typeof mode === "string" ? mode : "";
+    }
+
+    function mediaStatusText(status) {
+      if (status === "queued") return "排队中";
+      if (status === "running") return "生成中";
+      if (status === "succeeded") return "已完成";
+      if (status === "failed") return "失败";
+      if (status === "cancelled") return "已取消";
+      return typeof status === "string" ? status : "";
+    }
+
+    function shortTime(ts) {
+      if (typeof ts !== "number" || !isFinite(ts)) return "";
       try {
-        ctx.slots.inject(TOOLVIEW_SLOT, function () {
+        var d = new Date(ts);
+        var pad = function (n) { return n < 10 ? "0" + n : String(n); };
+        return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+      } catch (error) {
+        return "";
+      }
+    }
+
+    function uploadBinary(file, kind) {
+      var name = file !== null && file !== undefined && typeof file.name === "string" && file.name !== "" ? file.name : "upload";
+      return fetch(apiUrl(UPLOAD_PATH + "?name=" + encodeURIComponent(name) + "&kind=" + encodeURIComponent(kind)), {
+        method: "POST",
+        headers: { "content-type": (file !== null && file !== undefined && file.type) || "application/octet-stream" },
+        body: file,
+      }).then(function (response) {
+        return response.json().catch(function () {
+          return { ok: false, error: "HTTP " + response.status };
+        });
+      });
+    }
+
+    function assetToRef(asset) {
+      return {
+        key: "a:" + asset.id,
+        kind: asset.kind,
+        name: asset.prompt || asset.name || asset.id,
+        assetId: asset.id,
+        previewUrl: asset.url || "",
+      };
+    }
+
+    function uploadToRef(upload) {
+      return {
+        key: "u:" + upload.id,
+        kind: upload.kind,
+        name: upload.name || upload.id,
+        path: upload.path,
+        previewUrl: upload.url || "",
+      };
+    }
+
+    function refPayload(ref) {
+      if (ref.assetId) return { assetId: ref.assetId };
+      if (ref.path) return { path: ref.path };
+      if (ref.url) return { url: ref.url };
+      return {};
+    }
+
+    function refWithRole(ref, role) {
+      var payload = refPayload(ref);
+      payload.role = role;
+      return payload;
+    }
+
+    function refChipEl(ref, onRemove) {
+      var preview =
+        ref.kind === "video"
+          ? React.createElement("div", { className: "dmg-ref-file" }, "视频")
+          : typeof ref.previewUrl === "string" && ref.previewUrl !== ""
+            ? React.createElement("img", { src: ref.previewUrl, alt: ref.name || "" })
+            : React.createElement("div", { className: "dmg-ref-file" }, "素材");
+      return React.createElement(
+        "div",
+        { className: "dmg-ref", key: ref.key, title: ref.name || "" },
+        preview,
+        React.createElement("span", { className: "dmg-ref-name" }, ref.name || ""),
+        React.createElement("button", { type: "button", className: "dmg-ref-x", title: "移除", onClick: onRemove }, "×"),
+      );
+    }
+
+    function AssetCard(props) {
+      var asset = props.asset;
+      var isVideo = asset.kind === "video";
+      var parts = [];
+      if (asset.mode) parts.push(mediaModeText(asset.mode));
+      if (asset.model) parts.push(asset.model);
+      if (isVideo) {
+        if (asset.resolution) parts.push(asset.resolution);
+        if (asset.duration) parts.push(asset.duration + "s");
+        if (asset.ratio) parts.push(asset.ratio);
+      } else if (asset.size) {
+        parts.push(asset.size);
+      }
+      if (asset.cost) parts.push("约 ¥" + Number(asset.cost).toFixed(2));
+      if (asset.archived === true) parts.push("已归档");
+      var folderOptions = [React.createElement("option", { key: "", value: "" }, "未分类")].concat(
+        (Array.isArray(props.folders) ? props.folders : []).map(function (folder) {
+          return React.createElement("option", { key: folder.id, value: folder.id }, folder.name);
+        }),
+      );
+      return React.createElement(
+        "div",
+        { className: "dmg-asset", "data-kind": asset.kind },
+        React.createElement(
+          "div",
+          { className: "dmg-asset-media" },
+          isVideo
+            ? React.createElement("video", { src: asset.url, controls: true, preload: "metadata", playsInline: true })
+            : React.createElement(
+                "button",
+                {
+                  type: "button",
+                  className: "dmg-asset-open",
+                  title: "点击放大预览",
+                  onClick: function () { if (props.onPreview) props.onPreview(asset); },
+                },
+                React.createElement("img", { src: asset.url, alt: asset.prompt || asset.name || "图片", loading: "lazy" }),
+              ),
+        ),
+        React.createElement(
+          "div",
+          { className: "dmg-asset-body" },
+          React.createElement("div", { className: "dmg-asset-prompt", title: asset.prompt || "" }, asset.prompt || "（无提示词）"),
+          React.createElement("div", { className: "dmg-asset-meta" }, parts.join(" · ")),
+          React.createElement("div", { className: "dmg-asset-time" }, shortTime(asset.createdAt)),
+          React.createElement(
+            "div",
+            { className: "dmg-row", style: { marginTop: "6px", gap: "6px" } },
+            React.createElement("span", { className: "dmg-muted" }, "文件夹"),
+            React.createElement(
+              "select",
+              {
+                className: "dmg-folder-select",
+                value: asset.folderId || "",
+                title: "移动到文件夹",
+                onChange: function (event) { if (props.onMove) props.onMove(asset, event.target.value); },
+              },
+              folderOptions,
+            ),
+          ),
+          React.createElement(
+            "div",
+            { className: "dmg-asset-actions" },
+            !isVideo
+              ? React.createElement("button", { type: "button", className: "dmg-link", onClick: function () { props.onUseImage(asset); } }, "图生图")
+              : null,
+            !isVideo
+              ? React.createElement("button", { type: "button", className: "dmg-link", onClick: function () { props.onMakeVideo(asset); } }, "做成视频")
+              : null,
+            isVideo
+              ? React.createElement("button", { type: "button", className: "dmg-link", onClick: function () { props.onUseVideo(asset); } }, "参考此视频")
+              : null,
+            React.createElement("button", { type: "button", className: "dmg-link", onClick: function () { props.onArchive(asset, asset.archived !== true); } }, asset.archived === true ? "恢复" : "归档"),
+            React.createElement("button", { type: "button", className: "dmg-link", onClick: function () { props.onReveal(asset); } }, "打开位置"),
+            React.createElement("button", { type: "button", className: "dmg-link danger", onClick: function () { props.onDelete(asset); } }, "删除"),
+          ),
+        ),
+      );
+    }
+
+    function AssetPicker(props) {
+      var list = props.assets.filter(function (asset) {
+        return asset.kind === props.kind && asset.archived !== true;
+      });
+      return React.createElement(
+        "div",
+        {
+          className: "dmg-modal",
+          role: "dialog",
+          "aria-modal": "true",
+          onClick: function (event) {
+            if (event.target === event.currentTarget) props.onClose();
+          },
+        },
+        React.createElement(
+          "div",
+          { className: "dmg-modal-panel" },
+          React.createElement(
+            "div",
+            { className: "dmg-modal-head" },
+            React.createElement("strong", null, props.kind === "video" ? "选择视频素材" : "选择图片素材"),
+            React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: props.onClose }, "关闭"),
+          ),
+          list.length === 0
+            ? React.createElement("p", { className: "dmg-muted" }, "素材库里还没有这类素材。可以先生成一件，或者直接上传本地文件。")
+            : React.createElement(
+                "div",
+                { className: "dmg-picker-grid" },
+                list.map(function (asset) {
+                  return React.createElement(
+                    "button",
+                    {
+                      key: asset.id,
+                      type: "button",
+                      className: "dmg-picker-item",
+                      onClick: function () { props.onPick(asset); },
+                    },
+                    asset.kind === "video"
+                      ? React.createElement("video", { src: asset.url, muted: true, preload: "metadata", playsInline: true })
+                      : React.createElement("img", { src: asset.url, alt: asset.prompt || "图片" }),
+                    React.createElement("span", null, (asset.prompt || asset.name || asset.id).slice(0, 40)),
+                  );
+                }),
+              ),
+        ),
+      );
+    }
+
+    function WorkbenchPage() {
+      var tabPair = React.useState("image");
+      var tab = tabPair[0];
+      var setTab = tabPair[1];
+      var assetsPair = React.useState([]);
+      var assets = assetsPair[0];
+      var setAssets = assetsPair[1];
+      var tasksPair = React.useState([]);
+      var tasks = tasksPair[0];
+      var setTasks = tasksPair[1];
+      var configPair = React.useState(null);
+      var config = configPair[0];
+      var setConfig = configPair[1];
+      var dirsPair = React.useState(null);
+      var dirs = dirsPair[0];
+      var setDirs = dirsPair[1];
+      var noticePair = React.useState(null);
+      var notice = noticePair[0];
+      var setNotice = noticePair[1];
+      var submittingPair = React.useState(false);
+      var submitting = submittingPair[0];
+      var setSubmitting = submittingPair[1];
+      var pickerPair = React.useState(null);
+      var picker = pickerPair[0];
+      var setPicker = pickerPair[1];
+      var filterPair = React.useState("all");
+      var filter = filterPair[0];
+      var setFilter = filterPair[1];
+      var foldersPair = React.useState([]);
+      var folders = foldersPair[0];
+      var setFolders = foldersPair[1];
+      var folderFilterPair = React.useState("all");
+      var folderFilter = folderFilterPair[0];
+      var setFolderFilter = folderFilterPair[1];
+      var folderNamePair = React.useState("");
+      var folderName = folderNamePair[0];
+      var setFolderName = folderNamePair[1];
+      var editingFolderPair = React.useState(null);
+      var editingFolder = editingFolderPair[0];
+      var setEditingFolder = editingFolderPair[1];
+      var editingNamePair = React.useState("");
+      var editingName = editingNamePair[0];
+      var setEditingName = editingNamePair[1];
+      var lightboxPair = React.useState(null);
+      var lightbox = lightboxPair[0];
+      var setLightbox = lightboxPair[1];
+      var zoomPair = React.useState(1);
+      var zoom = zoomPair[0];
+      var setZoom = zoomPair[1];
+      var naturalPair = React.useState(null);
+      var natural = naturalPair[0];
+      var setNatural = naturalPair[1];
+      var showArchivedPair = React.useState(false);
+      var showArchived = showArchivedPair[0];
+      var setShowArchived = showArchivedPair[1];
+      var imgPair = React.useState({ mode: "t2i", prompt: "", size: "", model: "", refs: [] });
+      var img = imgPair[0];
+      var setImg = imgPair[1];
+      var vidPair = React.useState({
+        mode: "t2v",
+        prompt: "",
+        model: "",
+        resolution: "",
+        ratio: "",
+        duration: "",
+        firstFrame: null,
+        lastFrame: null,
+        refImages: [],
+        video: null,
+      });
+      var vid = vidPair[0];
+      var setVid = vidPair[1];
+      var doneCountRef = React.useRef(-1);
+      var fileInputRef = React.useRef(null);
+      var uploadTargetRef = React.useRef("");
+      var uploadKindRef = React.useRef("image");
+
+      function reloadAssets() {
+        return getJson(ASSETS_PATH)
+          .then(function (body) {
+            if (body !== null && body !== undefined && body.ok === true) {
+              setAssets(Array.isArray(body.assets) ? body.assets : []);
+              setFolders(Array.isArray(body.folders) ? body.folders : []);
+              if (body.dirs) setDirs(body.dirs);
+            }
+            return body;
+          })
+          .catch(function () {
+            return null;
+          });
+      }
+
+      function reloadTasks() {
+        return getJson(TASKS_PATH)
+          .then(function (body) {
+            if (body !== null && body !== undefined && body.ok === true && Array.isArray(body.tasks)) setTasks(body.tasks);
+            return body;
+          })
+          .catch(function () {
+            return null;
+          });
+      }
+
+      React.useEffect(function () {
+        var cancelled = false;
+        getJson(CONFIG_PATH)
+          .then(function (body) {
+            if (!cancelled && body !== null && body !== undefined && body.ok === true && body.config) setConfig(body.config);
+          })
+          .catch(function () {
+            /* ignore */
+          });
+        reloadAssets();
+        reloadTasks();
+        return function () {
+          cancelled = true;
+        };
+      }, []);
+
+      React.useEffect(function () {
+        var timer = setInterval(function () {
+          var hasActive = false;
+          for (var i = 0; i < tasks.length; i += 1) {
+            if (tasks[i] && isTaskActive(tasks[i].status)) {
+              hasActive = true;
+              break;
+            }
+          }
+          if (!hasActive && tab !== "video") return;
+          getJson(TASKS_PATH)
+            .then(function (body) {
+              if (body === null || body === undefined || body.ok !== true || !Array.isArray(body.tasks)) return;
+              setTasks(body.tasks);
+              var done = 0;
+              for (var j = 0; j < body.tasks.length; j += 1) {
+                if (body.tasks[j] && body.tasks[j].status === "succeeded") done += 1;
+              }
+              if (doneCountRef.current !== -1 && done > doneCountRef.current) reloadAssets();
+              doneCountRef.current = done;
+            })
+            .catch(function () {
+              /* ignore */
+            });
+        }, 4000);
+        return function () {
+          clearInterval(timer);
+        };
+      }, [tab, tasks]);
+
+      function applyRef(target, ref) {
+        if (target === "imgRef") {
+          setImg(function (current) {
+            if (current.refs.length >= MAX_IMAGE_REFS) return current;
+            return Object.assign({}, current, { refs: current.refs.concat([ref]) });
+          });
+          return;
+        }
+        if (target === "vidFirst") {
+          setVid(function (current) { return Object.assign({}, current, { firstFrame: ref }); });
+          return;
+        }
+        if (target === "vidLast") {
+          setVid(function (current) { return Object.assign({}, current, { lastFrame: ref }); });
+          return;
+        }
+        if (target === "vidVideo") {
+          setVid(function (current) { return Object.assign({}, current, { video: ref }); });
+          return;
+        }
+        if (target === "vidRefs") {
+          setVid(function (current) {
+            if (current.refImages.length >= MAX_VIDEO_REFS) return current;
+            return Object.assign({}, current, { refImages: current.refImages.concat([ref]) });
+          });
+        }
+      }
+
+      function pickFile(target, kind) {
+        uploadTargetRef.current = target;
+        uploadKindRef.current = kind;
+        var input = fileInputRef.current;
+        if (input !== null && input !== undefined) {
+          try {
+            input.value = "";
+          } catch (ignored) {
+            /* ignore */
+          }
+          input.click();
+        }
+      }
+
+      function onFileChosen(event) {
+        var files = event !== null && event !== undefined && event.target !== null && event.target !== undefined ? event.target.files : null;
+        var file = files && files.length > 0 ? files[0] : null;
+        if (file === null || file === undefined) return;
+        var target = uploadTargetRef.current;
+        var kind = uploadKindRef.current;
+        setNotice({ ok: true, text: "正在上传 " + (file.name || "文件") + " …" });
+        uploadBinary(file, kind)
+          .then(function (body) {
+            if (body !== null && body !== undefined && body.ok === true && body.upload) {
+              applyRef(target, uploadToRef(body.upload));
+              var kb = Math.max(1, Math.round(Number(body.upload.bytes || 0) / 1024));
+              setNotice({ ok: true, text: "已添加 " + (body.upload.name || "文件") + "（" + kb + " KB）" });
+            } else {
+              setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "上传失败" });
+            }
+          })
+          .catch(function () {
+            setNotice({ ok: false, text: "上传失败：无法连接到宿主" });
+          });
+      }
+
+      function onPickerPick(asset) {
+        if (picker === null || picker === undefined) return;
+        applyRef(picker.target, assetToRef(asset));
+        setPicker(null);
+      }
+
+      function submitImage() {
+        if (submitting === true) return;
+        if (img.mode === "i2i" && img.refs.length === 0) {
+          setNotice({ ok: false, text: "图生图至少需要一张参考图（可以上传或从素材库选）" });
+          return;
+        }
+        if (String(img.prompt || "").trim() === "") {
+          setNotice({ ok: false, text: "请先写一句提示词" });
+          return;
+        }
+        setSubmitting(true);
+        setNotice({ ok: true, text: img.mode === "i2i" ? "正在图生图…" : "正在生成图片…" });
+        var payload = {
+          mode: img.mode,
+          prompt: String(img.prompt || "").trim(),
+          images: img.mode === "i2i" ? img.refs.map(function (ref) { return refPayload(ref); }) : [],
+        };
+        if (String(img.size || "").trim() !== "") payload.size = String(img.size).trim();
+        if (String(img.model || "").trim() !== "") payload.model = String(img.model).trim();
+        postJson(GENERATE_PATH, payload)
+          .then(function (body) {
+            if (body !== null && body !== undefined && body.ok === true && body.asset) {
+              setNotice({ ok: true, text: "已生成并入库：" + String(body.asset.prompt || "").slice(0, 60) });
+              reloadAssets();
+            } else {
+              setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "生成失败" });
+            }
+          })
+          .catch(function () {
+            setNotice({ ok: false, text: "生成失败：无法连接到宿主" });
+          })
+          .then(function () {
+            setSubmitting(false);
+          });
+      }
+
+      function submitVideo() {
+        if (submitting === true) return;
+        if (vid.mode === "t2v" && String(vid.prompt || "").trim() === "") {
+          setNotice({ ok: false, text: "文生视频请先写一句提示词" });
+          return;
+        }
+        if (vid.mode === "i2v" && vid.firstFrame === null && vid.lastFrame === null && vid.refImages.length === 0) {
+          setNotice({ ok: false, text: "图生视频至少需要一张首帧图片或参考图" });
+          return;
+        }
+        if (vid.mode === "v2v" && (vid.video === null || vid.video === undefined)) {
+          setNotice({ ok: false, text: "视频生视频需要一段参考视频" });
+          return;
+        }
+        setSubmitting(true);
+        setNotice({ ok: true, text: "正在提交视频任务…" });
+        var payload = { mode: vid.mode, prompt: String(vid.prompt || "").trim(), images: [] };
+        if (vid.mode === "i2v") {
+          if (vid.firstFrame) payload.images.push(refWithRole(vid.firstFrame, "first_frame"));
+          if (vid.lastFrame) payload.images.push(refWithRole(vid.lastFrame, "last_frame"));
+        }
+        if (vid.mode === "v2v" && vid.video) payload.video = refPayload(vid.video);
+        vid.refImages.forEach(function (ref) {
+          payload.images.push(refWithRole(ref, "reference_image"));
+        });
+        if (String(vid.model || "").trim() !== "") payload.model = String(vid.model).trim();
+        if (String(vid.resolution || "").trim() !== "") payload.resolution = String(vid.resolution).trim();
+        if (String(vid.ratio || "").trim() !== "") payload.ratio = String(vid.ratio).trim();
+        if (vid.duration !== "" && vid.duration !== null && vid.duration !== undefined) {
+          var duration = Number(vid.duration);
+          if (isFinite(duration) && duration > 0) payload.duration = duration;
+        }
+        postJson(GENERATE_PATH, payload)
+          .then(function (body) {
+            if (body !== null && body !== undefined && body.ok === true && body.task) {
+              setNotice({ ok: true, text: "视频任务已提交（" + mediaStatusText(body.task.status) + "），完成后会自动入库" });
+              reloadTasks();
+            } else {
+              setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "提交失败" });
+            }
+          })
+          .catch(function () {
+            setNotice({ ok: false, text: "提交失败：无法连接到宿主" });
+          })
+          .then(function () {
+            setSubmitting(false);
+          });
+      }
+
+      function cancelTask(task) {
+        postJson(TASK_CANCEL_PATH, { id: task.id })
+          .then(function (body) {
+            if (body !== null && body !== undefined && body.ok === true) {
+              setNotice({ ok: true, text: "已请求取消" });
+              reloadTasks();
+            } else {
+              setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "取消失败" });
+            }
+          })
+          .catch(function () {
+            setNotice({ ok: false, text: "取消失败：无法连接到宿主" });
+          });
+      }
+
+      function revealTarget(payload) {
+        postJson(ASSET_REVEAL_PATH, payload)
+          .then(function (body) {
+            if (body !== null && body !== undefined && body.ok === true) return;
+            setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "打开位置失败" });
+          })
+          .catch(function () {
+            setNotice({ ok: false, text: "打开位置失败：无法连接到宿主" });
+          });
+      }
+
+      function deleteAsset(asset) {
+        var confirmed = true;
+        try {
+          if (typeof window !== "undefined" && window !== null && typeof window.confirm === "function") {
+            confirmed = window.confirm("删除这个素材？本地文件也会一起删除，不能恢复。");
+          }
+        } catch (ignored) {
+          confirmed = true;
+        }
+        if (!confirmed) return;
+        postJson(ASSET_DELETE_PATH, { id: asset.id })
+          .then(function (body) {
+            if (body !== null && body !== undefined && body.ok === true) {
+              setNotice({ ok: true, text: "已删除素材" });
+              reloadAssets();
+            } else {
+              setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "删除失败" });
+            }
+          })
+          .catch(function () {
+            setNotice({ ok: false, text: "删除失败：无法连接到宿主" });
+          });
+      }
+
+      function lightboxList() {
+        var list = assets.filter(function (asset) {
+          if (!asset || asset.kind === "video") return false;
+          return showArchived ? asset.archived === true : asset.archived !== true;
+        });
+        if (filter === "video") return [];
+        if (folderFilter === "none") {
+          return list.filter(function (asset) { return !asset.folderId; });
+        }
+        if (folderFilter !== "all") {
+          return list.filter(function (asset) { return asset.folderId === folderFilter; });
+        }
+        return list;
+      }
+
+      function stepLightbox(delta) {
+        if (lightbox === null || lightbox === undefined) return;
+        var list = lightboxList();
+        var index = -1;
+        for (var i = 0; i < list.length; i += 1) {
+          if (list[i].id === lightbox) {
+            index = i;
+            break;
+          }
+        }
+        if (index < 0 || list.length === 0) return;
+        var next = (index + delta + list.length) % list.length;
+        setLightbox(list[next].id);
+        setZoom(1);
+        setNatural(null);
+      }
+
+      React.useEffect(function () {
+        if (lightbox === null || lightbox === undefined) return undefined;
+        function onKey(event) {
+          if (event.key === "Escape") setLightbox(null);
+          else if (event.key === "ArrowLeft") stepLightbox(-1);
+          else if (event.key === "ArrowRight") stepLightbox(1);
+        }
+        window.addEventListener("keydown", onKey);
+        return function () {
+          window.removeEventListener("keydown", onKey);
+        };
+      }, [lightbox, assets, filter, folderFilter, showArchived]);
+
+      function createFolder() {
+        var name = String(folderName || "").trim();
+        if (name === "") {
+          setNotice({ ok: false, text: "请先给文件夹起个名字" });
+          return;
+        }
+        postJson(FOLDERS_PATH, { action: "create", name: name })
+          .then(function (body) {
+            if (body !== null && body !== undefined && body.ok === true) {
+              setFolderName("");
+              setNotice({ ok: true, text: "已创建文件夹「" + (body.folder ? body.folder.name : name) + "」" });
+              reloadAssets();
+            } else {
+              setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "创建文件夹失败" });
+            }
+          })
+          .catch(function () {
+            setNotice({ ok: false, text: "创建文件夹失败：无法连接到宿主" });
+          });
+      }
+
+      function commitRenameFolder() {
+        if (editingFolder === null || editingFolder === undefined) return;
+        var name = String(editingName || "").trim();
+        if (name === "") {
+          setNotice({ ok: false, text: "文件夹名称不能为空" });
+          return;
+        }
+        postJson(FOLDERS_PATH, { action: "rename", id: editingFolder, name: name })
+          .then(function (body) {
+            if (body !== null && body !== undefined && body.ok === true) {
+              setEditingFolder(null);
+              setEditingName("");
+              setNotice({ ok: true, text: "已重命名为「" + name + "」" });
+              reloadAssets();
+            } else {
+              setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "重命名失败" });
+            }
+          })
+          .catch(function () {
+            setNotice({ ok: false, text: "重命名失败：无法连接到宿主" });
+          });
+      }
+
+      function deleteFolder(folder) {
+        var confirmed = true;
+        try {
+          if (typeof window !== "undefined" && window !== null && typeof window.confirm === "function") {
+            confirmed = window.confirm("删除文件夹「" + (folder.name || "") + "」？里面的素材会回到「未分类」，文件不会被删除。");
+          }
+        } catch (ignored) {
+          confirmed = true;
+        }
+        if (!confirmed) return;
+        postJson(FOLDERS_PATH, { action: "delete", id: folder.id })
+          .then(function (body) {
+            if (body !== null && body !== undefined && body.ok === true) {
+              if (folderFilter === folder.id) setFolderFilter("all");
+              if (editingFolder === folder.id) {
+                setEditingFolder(null);
+                setEditingName("");
+              }
+              setNotice({ ok: true, text: "已删除文件夹「" + (folder.name || "") + "」，素材已回到未分类" });
+              reloadAssets();
+            } else {
+              setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "删除文件夹失败" });
+            }
+          })
+          .catch(function () {
+            setNotice({ ok: false, text: "删除文件夹失败：无法连接到宿主" });
+          });
+      }
+
+      function moveAsset(asset, folderId) {
+        var target = folderId === "" || folderId === null || folderId === undefined ? null : folderId;
+        postJson(ASSET_MOVE_PATH, { ids: [asset.id], folderId: target })
+          .then(function (body) {
+            if (body !== null && body !== undefined && body.ok === true) {
+              var folder = null;
+              for (var i = 0; i < folders.length; i += 1) {
+                if (folders[i].id === target) {
+                  folder = folders[i];
+                  break;
+                }
+              }
+              setNotice({ ok: true, text: "已移动到「" + (folder ? folder.name : "未分类") + "」" });
+              reloadAssets();
+            } else {
+              setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "移动失败" });
+            }
+          })
+          .catch(function () {
+            setNotice({ ok: false, text: "移动失败：无法连接到宿主" });
+          });
+      }
+
+      function archiveAsset(asset, archived) {
+        var flag = archived === true;
+        postJson(ASSETS_ARCHIVE_PATH, { ids: [asset.id], archived: flag })
+          .then(function (body) {
+            if (body !== null && body !== undefined && body.ok === true) {
+              setNotice({
+                ok: true,
+                text: flag ? "已归档，可在「归档箱」里找回或恢复" : "已恢复到素材库",
+              });
+              if (lightbox === asset.id) setLightbox(null);
+              reloadAssets();
+            } else {
+              setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "归档操作失败" });
+            }
+          })
+          .catch(function () {
+            setNotice({ ok: false, text: "归档操作失败：无法连接到宿主" });
+          });
+      }
+
+      function toggleArchiveView() {
+        setShowArchived(!showArchived);
+        setFolderFilter("all");
+        setLightbox(null);
+      }
+
+      function openLightbox(asset) {
+        if (asset === null || asset === undefined || asset.kind === "video") return;
+        setLightbox(asset.id);
+        setZoom(1);
+        setNatural(null);
+      }
+
+      function applyAssetAsImage(asset) {
+        setImg(function (current) {
+          if (current.refs.length >= MAX_IMAGE_REFS) return current;
+          return Object.assign({}, current, { mode: "i2i", refs: current.refs.concat([assetToRef(asset)]) });
+        });
+        setTab("image");
+        setNotice({ ok: true, text: "已把这张图设为参考图，可以直接写「图生图」提示词了" });
+      }
+
+      function makeVideoFromAsset(asset) {
+        setVid(function (current) {
+          return Object.assign({}, current, { mode: "i2v", firstFrame: assetToRef(asset) });
+        });
+        setTab("video");
+        setNotice({ ok: true, text: "已把这张图设为首帧，可以写「图生视频」提示词了" });
+      }
+
+      function applyAssetAsVideo(asset) {
+        setVid(function (current) {
+          return Object.assign({}, current, { mode: "v2v", video: assetToRef(asset) });
+        });
+        setTab("video");
+        setNotice({ ok: true, text: "已把这段视频设为参考视频" });
+      }
+
+      var activeTasks = tasks.filter(function (task) {
+        return task && isTaskActive(task.status);
+      });
+      var imageCount = 0;
+      var videoCount = 0;
+      var archivedCount = 0;
+      assets.forEach(function (asset) {
+        if (!asset) return;
+        if (asset.archived === true) archivedCount += 1;
+        else if (asset.kind === "video") videoCount += 1;
+        else imageCount += 1;
+      });
+      var activeAssets = assets.filter(function (asset) {
+        return asset && (showArchived ? asset.archived === true : asset.archived !== true);
+      });
+      var kindAssets =
+        filter === "all"
+          ? activeAssets
+          : activeAssets.filter(function (asset) {
+              return asset && asset.kind === filter;
+            });
+      var visibleAssets =
+        folderFilter === "all"
+          ? kindAssets
+          : folderFilter === "none"
+            ? kindAssets.filter(function (asset) { return asset && !asset.folderId; })
+            : kindAssets.filter(function (asset) { return asset && asset.folderId === folderFilter; });
+      var folderCounts = {};
+      activeAssets.forEach(function (asset) {
+        if (!asset) return;
+        var folderKey = asset.folderId || "";
+        folderCounts[folderKey] = (folderCounts[folderKey] || 0) + 1;
+      });
+      var selectedFolder = null;
+      folders.forEach(function (folder) {
+        if (folder.id === folderFilter) selectedFolder = folder;
+      });
+
+      function tabButton(id, text) {
+        return React.createElement(
+          "button",
+          {
+            type: "button",
+            className: "dmg-wb-tab",
+            "data-on": tab === id ? "1" : "0",
+            onClick: function () { setTab(id); },
+          },
+          text,
+        );
+      }
+
+      function field(label, control) {
+        return React.createElement(
+          "label",
+          { className: "dmg-field" },
+          React.createElement("span", null, label),
+          control,
+        );
+      }
+
+      function slotBox(label, ref, target, kind, onClear) {
+        return React.createElement(
+          "div",
+          { className: "dmg-slot", key: target },
+          React.createElement("span", { className: "dmg-slot-label" }, label),
+          ref
+            ? refChipEl(ref, onClear)
+            : React.createElement(
+                "div",
+                { className: "dmg-slot-empty" },
+                React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { pickFile(target, kind); } }, "上传"),
+                React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { setPicker({ kind: kind, target: target }); } }, "从素材库选"),
+              ),
+        );
+      }
+
+      var header = React.createElement(
+        "header",
+        { className: "dmg-wb-head" },
+        React.createElement(
+          "div",
+          null,
+          React.createElement("h1", { className: "dmg-wb-title" }, "媒体工作台"),
+          React.createElement("p", { className: "dmg-wb-sub" }, "文生图 · 图生图 · 文生视频 · 图生视频 · 视频生视频。生成的作品统一收在素材库里，也可以把素材直接当作下一次的参考。"),
+        ),
+        React.createElement(
+          "div",
+          { className: "dmg-wb-dirbox" },
+          React.createElement("div", { className: "dmg-wb-dir", title: dirs !== null && dirs !== undefined ? dirs.outputDir || "" : "" }, dirs !== null && dirs !== undefined ? dirs.outputDir || "" : "…"),
+          React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { revealTarget({ dir: true }); } }, "打开输出目录"),
+        ),
+      );
+
+      var tabs = React.createElement(
+        "nav",
+        { className: "dmg-wb-tabs" },
+        tabButton("image", "生图"),
+        tabButton("video", activeTasks.length > 0 ? "生视频 · " + activeTasks.length : "生视频"),
+        tabButton("library", assets.length - archivedCount > 0 ? "素材库 " + (assets.length - archivedCount) : "素材库"),
+      );
+
+      var noticeEl =
+        notice === null || notice === undefined
+          ? null
+          : React.createElement("div", { className: "dmg-notice " + (notice.ok ? "ok" : "err") }, notice.text);
+
+      /* ---------- image panel ---------- */
+      var imgModeChips = [["t2i", "文生图"], ["i2i", "图生图"]].map(function (pair) {
+        return React.createElement(
+          "button",
+          {
+            key: pair[0],
+            type: "button",
+            className: "dmg-chip",
+            "data-on": img.mode === pair[0] ? "1" : "0",
+            onClick: function () { setImg(Object.assign({}, img, { mode: pair[0] })); },
+          },
+          pair[1],
+        );
+      });
+
+      var imagePanel = React.createElement(
+        "section",
+        { className: "dmg-panel" },
+        React.createElement("div", { className: "dmg-modes" }, imgModeChips),
+        img.mode === "i2i"
+          ? React.createElement(
+              "div",
+              { className: "dmg-refs" },
+              img.refs.length === 0
+                ? React.createElement("span", { className: "dmg-muted" }, "还没有参考图：上传一张，或从素材库里选（最多 " + MAX_IMAGE_REFS + " 张）")
+                : img.refs.map(function (ref) {
+                    return refChipEl(ref, function () {
+                      setImg(function (current) {
+                        return Object.assign({}, current, {
+                          refs: current.refs.filter(function (item) { return item.key !== ref.key; }),
+                        });
+                      });
+                    });
+                  }),
+              React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { pickFile("imgRef", "image"); } }, "上传参考图"),
+              React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { setPicker({ kind: "image", target: "imgRef" }); } }, "从素材库选"),
+            )
+          : null,
+        React.createElement("textarea", {
+          className: "dmg-textarea",
+          rows: 3,
+          value: img.prompt,
+          placeholder: img.mode === "i2i" ? "想怎么改这张图？例如「把背景换成海边，人物不变」…" : "描述你要的画面：主体、场景、风格、构图、光线…",
+          onChange: function (event) { setImg(Object.assign({}, img, { prompt: event.target.value })); },
+        }),
+        React.createElement(
+          "div",
+          { className: "dmg-row" },
+          field(
+            "尺寸",
+            React.createElement("input", {
+              className: "dmg-input",
+              list: "dmg-size-list",
+              placeholder: config !== null && config !== undefined && config.size ? config.size : "1024x1024",
+              value: img.size,
+              onChange: function (event) { setImg(Object.assign({}, img, { size: event.target.value })); },
+            }),
+          ),
+          field(
+            "模型",
+            React.createElement("input", {
+              className: "dmg-input",
+              placeholder: config !== null && config !== undefined && config.model ? config.model : "doubao-seedream-5.5",
+              value: img.model,
+              onChange: function (event) { setImg(Object.assign({}, img, { model: event.target.value })); },
+            }),
+          ),
+          React.createElement(
+            "datalist",
+            { id: "dmg-size-list" },
+            ["1024x1024", "1024x1536", "1536x1024", "2048x2048", "2K", "4K"].map(function (size) {
+              return React.createElement("option", { key: size, value: size });
+            }),
+          ),
+          React.createElement(
+            "button",
+            { type: "button", className: "dmg-btn primary", disabled: submitting, onClick: submitImage },
+            submitting ? "生成中…" : "生成图片",
+          ),
+        ),
+      );
+
+      /* ---------- video panel ---------- */
+      var vidModeChips = [["t2v", "文生视频"], ["i2v", "图生视频"], ["v2v", "视频生视频"]].map(function (pair) {
+        return React.createElement(
+          "button",
+          {
+            key: pair[0],
+            type: "button",
+            className: "dmg-chip",
+            "data-on": vid.mode === pair[0] ? "1" : "0",
+            onClick: function () { setVid(Object.assign({}, vid, { mode: pair[0] })); },
+          },
+          pair[1],
+        );
+      });
+
+      var vidRefs = React.createElement(
+        "div",
+        { className: "dmg-refs" },
+        vid.refImages.map(function (ref) {
+          return refChipEl(ref, function () {
+            setVid(function (current) {
+              return Object.assign({}, current, {
+                refImages: current.refImages.filter(function (item) { return item.key !== ref.key; }),
+              });
+            });
+          });
+        }),
+        React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { pickFile("vidRefs", "image"); } }, "上传参考图"),
+        React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { setPicker({ kind: "image", target: "vidRefs" }); } }, "从素材库选参考图"),
+      );
+
+      var videoPanel = React.createElement(
+        "section",
+        { className: "dmg-panel" },
+        React.createElement("div", { className: "dmg-modes" }, vidModeChips),
+        vid.mode === "i2v"
+          ? React.createElement(
+              "div",
+              { className: "dmg-slots" },
+              slotBox("首帧（建议）", vid.firstFrame, "vidFirst", "image", function () {
+                setVid(Object.assign({}, vid, { firstFrame: null }));
+              }),
+              slotBox("尾帧（可选）", vid.lastFrame, "vidLast", "image", function () {
+                setVid(Object.assign({}, vid, { lastFrame: null }));
+              }),
+            )
+          : null,
+        vid.mode === "v2v"
+          ? React.createElement(
+              "div",
+              { className: "dmg-slots" },
+              slotBox("参考视频（必填）", vid.video, "vidVideo", "video", function () {
+                setVid(Object.assign({}, vid, { video: null }));
+              }),
+            )
+          : null,
+        vid.mode !== "t2v"
+          ? React.createElement(
+              "div",
+              { className: "dmg-modes" },
+              React.createElement("span", { className: "dmg-muted" }, "参考图（可选，最多 " + MAX_VIDEO_REFS + " 张）："),
+              vidRefs,
+            )
+          : null,
+        React.createElement("textarea", {
+          className: "dmg-textarea",
+          rows: 3,
+          value: vid.prompt,
+          placeholder:
+            vid.mode === "v2v"
+              ? "描述你希望这段视频怎么变：例如「保留人物动作，把场景换成雪地」…"
+              : vid.mode === "i2v"
+                ? "描述画面接下来怎么动：例如「镜头缓缓推近，风吹动头发」…"
+                : "描述你想看的视频：主体、动作、镜头、氛围…",
+          onChange: function (event) { setVid(Object.assign({}, vid, { prompt: event.target.value })); },
+        }),
+        React.createElement(
+          "div",
+          { className: "dmg-row" },
+          field(
+            "模型",
+            React.createElement("input", {
+              className: "dmg-input",
+              placeholder: config !== null && config !== undefined && config.videoModel ? config.videoModel : "doubao-seedance-2.0-fast",
+              value: vid.model,
+              onChange: function (event) { setVid(Object.assign({}, vid, { model: event.target.value })); },
+            }),
+          ),
+          field(
+            "分辨率",
+            React.createElement(
+              "select",
+              {
+                className: "dmg-select",
+                value: String(vid.resolution || (config && config.videoResolution) || "720p"),
+                onChange: function (event) { setVid(Object.assign({}, vid, { resolution: event.target.value })); },
+              },
+              React.createElement("option", { value: "480p" }, "480p"),
+              React.createElement("option", { value: "720p" }, "720p"),
+              React.createElement("option", { value: "1080p" }, "1080p"),
+            ),
+          ),
+          field(
+            "比例",
+            React.createElement(
+              "select",
+              {
+                className: "dmg-select",
+                value: String(vid.ratio || (config && config.videoRatio) || "16:9"),
+                onChange: function (event) { setVid(Object.assign({}, vid, { ratio: event.target.value })); },
+              },
+              ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"].map(function (ratio) {
+                return React.createElement("option", { key: ratio, value: ratio }, ratio);
+              }),
+            ),
+          ),
+          field(
+            "时长（秒）",
+            React.createElement("input", {
+              className: "dmg-input",
+              type: "number",
+              min: "1",
+              max: "60",
+              value: vid.duration === "" ? String((config && config.videoDuration) || 5) : String(vid.duration),
+              onChange: function (event) { setVid(Object.assign({}, vid, { duration: event.target.value })); },
+            }),
+          ),
+          React.createElement(
+            "button",
+            { type: "button", className: "dmg-btn primary", disabled: submitting, onClick: submitVideo },
+            submitting ? "提交中…" : "生成视频",
+          ),
+        ),
+        React.createElement("span", { className: "dmg-muted" }, "视频生成通常需要 1–5 分钟，提交后可以切到别的页面，任务会在后台继续，完成后自动入库。费用以服务商账单为准。"),
+      );
+
+      var tasksBlock =
+        tasks.length === 0
+          ? null
+          : React.createElement(
+              "section",
+              { className: "dmg-tasks" },
+              React.createElement("div", { className: "dmg-section-title" }, "视频任务"),
+              tasks.slice(0, 12).map(function (task) {
+                var active = task && isTaskActive(task.status);
+                var params = task.params || {};
+                var metaParts = [];
+                if (task.model) metaParts.push(task.model);
+                if (params.resolution) metaParts.push(params.resolution);
+                if (params.duration) metaParts.push(params.duration + "s");
+                if (params.ratio) metaParts.push(params.ratio);
+                return React.createElement(
+                  "div",
+                  { key: task.id, className: "dmg-task", "data-state": task.status },
+                  React.createElement(
+                    "div",
+                    { className: "dmg-task-main" },
+                    React.createElement(
+                      "div",
+                      { className: "dmg-task-line" },
+                      React.createElement("span", { className: "dmg-status-chip", "data-state": task.status }, mediaStatusText(task.status)),
+                      React.createElement("span", { className: "dmg-task-mode" }, mediaModeText(task.mode)),
+                      metaParts.length > 0 ? React.createElement("span", { className: "dmg-task-meta" }, metaParts.join(" · ")) : null,
+                    ),
+                    React.createElement("div", { className: "dmg-task-prompt" }, task.prompt || "（无提示词）"),
+                    task.error ? React.createElement("div", { className: "dmg-task-error" }, String(task.error)) : null,
+                    task.lastError && !task.error ? React.createElement("div", { className: "dmg-task-error" }, String(task.lastError)) : null,
+                  ),
+                  active
+                    ? React.createElement(
+                        "div",
+                        { className: "dmg-task-actions" },
+                        React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { cancelTask(task); } }, "取消"),
+                      )
+                    : null,
+                );
+              }),
+            );
+
+      /* ---------- library panel ---------- */
+      var filterChips = [
+        ["all", "全部 " + activeAssets.length],
+        ["image", "图片 " + imageCount],
+        ["video", "视频 " + videoCount],
+      ].map(function (pair) {
+        return React.createElement(
+          "button",
+          {
+            key: pair[0],
+            type: "button",
+            className: "dmg-chip",
+            "data-on": filter === pair[0] ? "1" : "0",
+            onClick: function () { setFilter(pair[0]); },
+          },
+          pair[1],
+        );
+      });
+
+      var folderChips = [
+        React.createElement(
+          "button",
+          { key: "all", type: "button", className: "dmg-folder-chip", "data-on": folderFilter === "all" ? "1" : "0", onClick: function () { setFolderFilter("all"); } },
+          "全部 " + activeAssets.length,
+        ),
+        React.createElement(
+          "button",
+          { key: "none", type: "button", className: "dmg-folder-chip", "data-on": folderFilter === "none" ? "1" : "0", onClick: function () { setFolderFilter("none"); } },
+          "未分类 " + (folderCounts[""] || 0),
+        ),
+      ].concat(
+        folders.map(function (folder) {
+          return React.createElement(
+            "button",
+            {
+              key: folder.id,
+              type: "button",
+              className: "dmg-folder-chip",
+              "data-on": folderFilter === folder.id ? "1" : "0",
+              onClick: function () { setFolderFilter(folder.id); },
+            },
+            folder.name + " " + (folderCounts[folder.id] || 0),
+          );
+        }),
+      );
+
+      var folderBar = React.createElement(
+        "div",
+        { className: "dmg-folder-bar" },
+        React.createElement(
+          "div",
+          { className: "dmg-folders" },
+          React.createElement("span", { className: "dmg-muted" }, "文件夹："),
+          folderChips,
+        ),
+        React.createElement(
+          "div",
+          { className: "dmg-row", style: { marginTop: "8px" } },
+          React.createElement("input", {
+            className: "dmg-folder-input",
+            value: folderName,
+            placeholder: "新文件夹名称",
+            onChange: function (event) { setFolderName(event.target.value); },
+            onKeyDown: function (event) { if (event.key === "Enter") createFolder(); },
+          }),
+          React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: createFolder }, "新建文件夹"),
+          selectedFolder !== null && (editingFolder === null || editingFolder === undefined)
+            ? React.createElement(
+                "button",
+                {
+                  type: "button",
+                  className: "dmg-btn ghost",
+                  onClick: function () { setEditingFolder(selectedFolder.id); setEditingName(selectedFolder.name); },
+                },
+                "重命名当前文件夹",
+              )
+            : null,
+          selectedFolder !== null && (editingFolder === null || editingFolder === undefined)
+            ? React.createElement(
+                "button",
+                { type: "button", className: "dmg-btn ghost", onClick: function () { deleteFolder(selectedFolder); } },
+                "删除当前文件夹",
+              )
+            : null,
+        ),
+        editingFolder !== null && editingFolder !== undefined
+          ? React.createElement(
+              "div",
+              { className: "dmg-row", style: { marginTop: "8px" } },
+              React.createElement("input", {
+                className: "dmg-folder-input",
+                value: editingName,
+                placeholder: "文件夹名称",
+                onChange: function (event) { setEditingName(event.target.value); },
+                onKeyDown: function (event) { if (event.key === "Enter") commitRenameFolder(); },
+              }),
+              React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: commitRenameFolder }, "保存名称"),
+              React.createElement(
+                "button",
+                {
+                  type: "button",
+                  className: "dmg-btn ghost",
+                  onClick: function () { setEditingFolder(null); setEditingName(""); },
+                },
+                "取消",
+              ),
+            )
+          : null,
+      );
+
+      var libraryPanel = React.createElement(
+        "section",
+        { className: "dmg-panel" },
+        folderBar,
+        React.createElement(
+          "div",
+          { className: "dmg-lib-head" },
+          React.createElement("div", { className: "dmg-modes" }, filterChips),
+          React.createElement(
+            "div",
+            { className: "dmg-lib-actions" },
+            React.createElement(
+              "button",
+              {
+                type: "button",
+                className: "dmg-btn ghost",
+                "data-on": showArchived ? "1" : "0",
+                title: showArchived ? "返回正常素材库" : "查看已归档的素材，可恢复或彻底删除",
+                onClick: toggleArchiveView,
+              },
+              showArchived ? "← 返回素材库" : "归档箱 " + archivedCount,
+            ),
+            React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { reloadAssets(); } }, "刷新"),
+          ),
+        ),
+        visibleAssets.length === 0
+          ? React.createElement(
+              "div",
+              { className: "dmg-empty" },
+              assets.length === 0
+                ? "素材库还是空的。去「生图」或「生视频」生成第一件作品吧；也可以把已有素材当作下一次的参考。"
+                : showArchived
+                  ? "归档箱里还没有素材。在素材卡片上点「归档」就会收进这里。"
+                  : "这个筛选下还没有素材。可以换一个文件夹或类型看看。",
+            )
+          : React.createElement(
+              "div",
+              { className: "dmg-grid" },
+              visibleAssets.map(function (asset) {
+                return React.createElement(AssetCard, {
+                  key: asset.id,
+                  asset: asset,
+                  folders: folders,
+                  onUseImage: applyAssetAsImage,
+                  onMakeVideo: makeVideoFromAsset,
+                  onUseVideo: applyAssetAsVideo,
+                  onPreview: openLightbox,
+                  onMove: moveAsset,
+                  onArchive: archiveAsset,
+                  onReveal: function (target) { revealTarget({ id: target.id }); },
+                  onDelete: deleteAsset,
+                });
+              }),
+            ),
+      );
+
+      var lightboxEl = null;
+      if (lightbox !== null && lightbox !== undefined) {
+        var lbAsset = null;
+        for (var lbi = 0; lbi < assets.length; lbi += 1) {
+          if (assets[lbi] && assets[lbi].id === lightbox) {
+            lbAsset = assets[lbi];
+            break;
+          }
+        }
+        if (lbAsset !== null && lbAsset.kind !== "video") {
+          var lbList = lightboxList();
+          var lbIndex = -1;
+          for (var lbj = 0; lbj < lbList.length; lbj += 1) {
+            if (lbList[lbj].id === lightbox) {
+              lbIndex = lbj;
+              break;
+            }
+          }
+          var lbStyle =
+            zoom === 1 || natural === null
+              ? { maxWidth: "100%", maxHeight: "100%", width: "auto", height: "auto" }
+              : {
+                  width: Math.round(natural.w * zoom) + "px",
+                  height: Math.round(natural.h * zoom) + "px",
+                  maxWidth: "none",
+                  maxHeight: "none",
+                };
+          var lbMeta = [];
+          if (lbAsset.model) lbMeta.push(lbAsset.model);
+          if (lbAsset.size) lbMeta.push(lbAsset.size);
+          if (lbAsset.width && lbAsset.height) lbMeta.push(lbAsset.width + "×" + lbAsset.height);
+          lightboxEl = React.createElement(
+            "div",
+            {
+              className: "dmg-lightbox",
+              role: "dialog",
+              "aria-modal": "true",
+              onClick: function (event) {
+                var t = event.target;
+                if (t && t.closest && (t.closest(".dmg-lightbox-img") || t.closest(".dmg-lightbox-bar"))) return;
+                setLightbox(null);
+              },
+            },
+            React.createElement(
+              "div",
+              { className: "dmg-lightbox-bar" },
+              React.createElement(
+                "span",
+                null,
+                (lbIndex >= 0 ? lbIndex + 1 + " / " + lbList.length + " · " : "") + (lbMeta.length > 0 ? lbMeta.join(" · ") : "图片"),
+              ),
+              React.createElement(
+                "div",
+                { className: "dmg-lightbox-tools" },
+                React.createElement(
+                  "button",
+                  {
+                    type: "button",
+                    className: "dmg-lightbox-btn",
+                    disabled: lbList.length < 2,
+                    onClick: function () { stepLightbox(-1); },
+                  },
+                  "← 上一张",
+                ),
+                React.createElement(
+                  "button",
+                  {
+                    type: "button",
+                    className: "dmg-lightbox-btn",
+                    disabled: lbList.length < 2,
+                    onClick: function () { stepLightbox(1); },
+                  },
+                  "下一张 →",
+                ),
+                React.createElement(
+                  "button",
+                  {
+                    type: "button",
+                    className: "dmg-lightbox-btn",
+                    disabled: zoom <= 1,
+                    onClick: function () { setZoom(Math.max(1, zoom - 1)); },
+                  },
+                  "缩小",
+                ),
+                React.createElement("span", { style: { color: "rgba(255,255,255,.75)" } }, "缩放 " + zoom + "x"),
+                React.createElement(
+                  "button",
+                  {
+                    type: "button",
+                    className: "dmg-lightbox-btn",
+                    disabled: zoom >= 3,
+                    onClick: function () { setZoom(Math.min(3, zoom + 1)); },
+                  },
+                  "放大",
+                ),
+                React.createElement("a", { className: "dmg-lightbox-btn", href: lbAsset.url, target: "_blank", rel: "noreferrer" }, "原图"),
+                React.createElement(
+                  "button",
+                  { type: "button", className: "dmg-lightbox-btn", onClick: function () { revealTarget({ id: lbAsset.id }); } },
+                  "打开位置",
+                ),
+                React.createElement(
+                  "button",
+                  {
+                    type: "button",
+                    className: "dmg-lightbox-btn",
+                    onClick: function () { archiveAsset(lbAsset, lbAsset.archived !== true); },
+                  },
+                  lbAsset.archived === true ? "恢复" : "归档",
+                ),
+                React.createElement(
+                  "button",
+                  { type: "button", className: "dmg-lightbox-btn", onClick: function () { setLightbox(null); } },
+                  "关闭 (Esc)",
+                ),
+              ),
+            ),
+            React.createElement(
+              "div",
+              { className: "dmg-lightbox-stage" },
+              React.createElement("img", {
+                className: "dmg-lightbox-img",
+                src: lbAsset.url,
+                alt: lbAsset.prompt || "图片",
+                style: lbStyle,
+                draggable: false,
+                onLoad: function (event) {
+                  var target = event.currentTarget || event.target;
+                  if (target && target.naturalWidth > 0) setNatural({ w: target.naturalWidth, h: target.naturalHeight });
+                },
+                onClick: function () { setZoom(zoom === 1 ? 2 : 1); },
+              }),
+            ),
+            React.createElement("div", { className: "dmg-lightbox-caption" }, lbAsset.prompt || lbAsset.name || ""),
+          );
+        }
+      }
+
+      return React.createElement(
+        "div",
+        { className: "dmg-wb" },
+        React.createElement(
+          "div",
+          { className: "dmg-wb-inner" },
+          header,
+          tabs,
+          noticeEl,
+          tab === "image" ? imagePanel : tab === "video" ? videoPanel : libraryPanel,
+          tab === "video" ? tasksBlock : null,
+          picker === null || picker === undefined
+            ? null
+            : React.createElement(AssetPicker, {
+                kind: picker.kind,
+                assets: assets,
+                onPick: onPickerPick,
+                onClose: function () { setPicker(null); },
+              }),
+          lightboxEl,
+          React.createElement("input", {
+            ref: fileInputRef,
+            type: "file",
+            accept: "image/*,video/*",
+            style: { display: "none" },
+            onChange: onFileChosen,
+          }),
+        ),
+      );
+    }
+
+    function WorkbenchPanelIcon(props) {
+      var size = props !== null && props !== undefined && typeof props.size === "number" ? props.size : 16;
+      var active = props !== null && props !== undefined && props.active === true;
+      return React.createElement(
+        "svg",
+        {
+          xmlns: "http://www.w3.org/2000/svg",
+          viewBox: "0 0 16 16",
+          width: size,
+          height: size,
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: 1.4,
+          strokeLinecap: "round",
+          strokeLinejoin: "round",
+          "aria-hidden": "true",
+          focusable: "false",
+          style: { opacity: active ? 1 : 0.72 },
+        },
+        React.createElement("rect", { x: 1.8, y: 2.8, width: 12.4, height: 10.4, rx: 2 }),
+        React.createElement("circle", { cx: 5.5, cy: 6.2, r: 1.05 }),
+        React.createElement("path", { d: "M2.6 11.5l3.1-2.8 2.1 1.8 2.3-2.4 3 2.8" }),
+        React.createElement("path", { d: "M11.5 6.6l2.2 1.5-2.2 1.5z", fill: "currentColor", stroke: "none" }),
+      );
+    }
+
+    function registerWorkbench(ctx) {
+      try {
+        ctx.slots.inject("sidebar.panellist", function () {
           return ctx.slots.register(
-            { name: TOOLVIEW_SLOT, key: TOOLVIEW_KEY },
-            GenerateImageCard,
+            {
+              name: "sidebar.panellist",
+              id: WORKBENCH_PANEL_ID,
+              order: WORKBENCH_PANEL_ORDER,
+              label: function () {
+                return "媒体工作台";
+              },
+            },
+            WorkbenchPanelIcon,
           );
         });
       } catch (error) {
         try {
-          console.error("[" + PACKAGE_ID + "] tool card registration failed:", error);
+          console.error("[" + PACKAGE_ID + "] workbench panel registration failed:", error);
         } catch (ignored) {
           /* nothing to do */
         }
       }
+      try {
+        ctx.slots.inject("main", function () {
+          return ctx.slots.register({ name: "main", key: WORKBENCH_PANEL_ID }, WorkbenchPage);
+        });
+      } catch (error) {
+        try {
+          console.error("[" + PACKAGE_ID + "] workbench page registration failed:", error);
+        } catch (ignored) {
+          /* nothing to do */
+        }
+      }
+    }
+
+    function mediaUrlFromText(block) {
+      var body = textOfBlock(block);
+      var match = /\/dsh-image-gen\/media\?id=[^\s"'<>）)]+/.exec(body);
+      return match === null ? "" : match[0];
+    }
+
+    function GenerateVideoCard(props) {
+      var block = props !== null && typeof props === "object" ? props.block : null;
+      var phase = props !== null && typeof props === "object" ? props.phase : undefined;
+      var running = block === null || typeof block !== "object" || !("kind" in block);
+      if (running || phase === "preparing" || phase === "start") {
+        return React.createElement(
+          "div",
+          { className: "dsh-image-gen-toolrow", "data-tool": "generate_video", "data-state": "running" },
+          React.createElement("span", null, "正在生成视频，可能要几分钟…"),
+        );
+      }
+      if (block.isError === true) {
+        var failure = textOfBlock(block);
+        return React.createElement(
+          "div",
+          { className: "dsh-image-gen-toolrow", "data-tool": "generate_video", "data-state": "error" },
+          React.createElement("span", null, failure !== "" ? failure : "视频生成失败"),
+        );
+      }
+      var meta = settledMeta(block) || {};
+      var url = normalizeImageUrl(typeof meta.url === "string" && meta.url !== "" ? meta.url : mediaUrlFromText(block));
+      var name = typeof meta.name === "string" && meta.name !== "" ? meta.name : "";
+      var model = typeof meta.model === "string" && meta.model !== "" ? meta.model : "";
+      var resolution = typeof meta.resolution === "string" && meta.resolution !== "" ? meta.resolution : "";
+      var duration = typeof meta.duration === "number" && meta.duration > 0 ? String(meta.duration) + "s" : "";
+      var ratio = typeof meta.ratio === "string" && meta.ratio !== "" ? meta.ratio : "";
+      if (url === "") {
+        var fallback = textOfBlock(block);
+        return React.createElement(
+          "div",
+          { className: "dsh-image-gen-toolrow", "data-tool": "generate_video", "data-state": "ok" },
+          React.createElement("span", null, fallback !== "" ? fallback : "已生成视频"),
+        );
+      }
+      var headParts = [];
+      if (model !== "") headParts.push(model);
+      if (resolution !== "") headParts.push(resolution);
+      if (ratio !== "") headParts.push(ratio);
+      if (duration !== "") headParts.push(duration);
+      return React.createElement(
+        "div",
+        { className: "dsh-image-gen-card", "data-tool": "generate_video", "data-state": "ok" },
+        React.createElement(
+          "div",
+          { className: "dsh-image-gen-card-head" },
+          React.createElement("strong", null, "已生成视频"),
+          headParts.length > 0 ? React.createElement("span", null, headParts.join(" · ")) : null,
+        ),
+        React.createElement("video", {
+          className: "dsh-image-gen-card-img",
+          src: url,
+          controls: true,
+          preload: "metadata",
+          playsInline: true,
+        }),
+        name !== "" ? React.createElement("div", { className: "dsh-image-gen-card-foot" }, name) : null,
+      );
+    }
+
+    /* ------------------------------------------------------------------ *
+     * registration
+     * ------------------------------------------------------------------ */
+
+    function registerToolCard(ctx) {
+      [
+        [TOOLVIEW_KEY, GenerateImageCard],
+        ["generate_video", GenerateVideoCard],
+      ].forEach(function (pair) {
+        try {
+          ctx.slots.inject(TOOLVIEW_SLOT, function () {
+            return ctx.slots.register({ name: TOOLVIEW_SLOT, key: pair[0] }, pair[1]);
+          });
+        } catch (error) {
+          try {
+            console.error("[" + PACKAGE_ID + "] tool card registration failed:", error);
+          } catch (ignored) {
+            /* nothing to do */
+          }
+        }
+      });
     }
 
     function registerComposerPill(ctx) {
@@ -914,7 +2726,7 @@ window.__ModuleLoader__.load({
               id: ENTRY_ID,
               order: ENTRY_ORDER,
               label: function () {
-                return "生图";
+                return "生图/视频";
               },
               inject: function (sessionId) {
                 return { sessionId: sessionId };
@@ -941,7 +2753,7 @@ window.__ModuleLoader__.load({
               id: SETTINGS_ENTRY_ID,
               order: SETTINGS_ORDER,
               label: function () {
-                return "生图";
+                return "生图 / 视频";
               },
             },
             SettingsSection,
@@ -962,7 +2774,7 @@ window.__ModuleLoader__.load({
               id: SETTINGS_ENTRY_ID,
               order: SETTINGS_ORDER,
               label: function () {
-                return "生图";
+                return "生图 / 视频";
               },
             },
             SettingsNavIcon,
@@ -982,6 +2794,7 @@ window.__ModuleLoader__.load({
       registerComposerPill(ctx);
       registerSettingsSection(ctx);
       registerToolCard(ctx);
+      registerWorkbench(ctx);
     }
 
     exports.name = "image-gen";

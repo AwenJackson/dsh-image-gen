@@ -5,6 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19
+
+### Added
+- **Image-to-image.** `generate_image` accepts `referenceImages` (1–8 local paths, asset ids or http(s) URLs) and sends them as the Seedream `image` field; a single reference, multi-reference, and the `image` array payload shape are supported.
+- **Video generation.** New `generate_video` tool (text-to-video, image-to-video with first / last frame and reference images, video-to-video with reference video / audio) over the ModelGo generic content-generation task protocol: submit, poll, download to disk, cancel.
+- **Media workbench** (sidebar page, `sidebar.panellist` + `main` slots): image tab (t2i / i2i), video tab (t2v / i2v / v2v with a task queue, progress and cancel), library tab.
+- **Asset library.** `assets.json` index with prompt, model, size, folder, archive flag and source; legacy `usage.jsonl` entries are imported; `list_media_assets` tool exposes the library to the model.
+- **Folders.** Create / rename / delete folders, move assets between them, filter the library by folder; deleting a folder falls back to 未分类.
+- **Archive box.** Archive and restore assets from the card or the lightbox; archived items are hidden from the normal library, filters and pickers.
+- **Image lightbox.** Click an image to preview at full size: previous / next, zoom 1x–3x (click the image toggles 1x ↔ 2x), original, reveal, archive / restore, close; Esc / ← / → and clicking anywhere outside the image also close it.
+- **Uploads & references.** Upload local files as references (`/upload`, `/upload-file`), pick references from the library, reuse an asset as "图生图" / "做成视频" input.
+- **Settings.** `videoModel`, `videoResolution`, `videoDuration`, `videoRatio`, `outputDir`; the settings page shows video totals (count only, video cost is not estimated).
+- **New routes**: `/assets`, `/assets/delete`, `/assets/reveal`, `/assets/move`, `/assets/archive`, `/folders`, `/media` (Range streaming), `/upload`, `/upload-file`, `/generate`, `/tasks`, `/tasks/cancel`, `/remote-models`.
+- **Engine module** `engine.js` (request builders / response parsers for images and video) and **store module** `store.js` (assets / tasks JSON stores), with `test/engine.test.mjs` and `test/workbench-api.test.mjs`.
+
+### Changed
+- `generate_image` now also returns `assetId` and `mode` (`t2i` / `i2i`), registers generated images into the asset library, and its description mentions reference images.
+- The per-session guard covers both `generate_image` and `generate_video`; its message is now 「生图/视频」开关未打开…; the composer pill and settings labels read 生图/视频.
+- Video tasks run in the background: the host polls queued / running tasks every 5 s and downloads the result; the workbench lists and cancels tasks.
+- README rewritten for the 0.2.0 surface (bilingual).
+- Test suite grown from 4 to 27 offline tests (`npm test`).
+
 ## [0.1.1] - 2026-12-14
 
 ### Fixed
