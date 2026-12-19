@@ -117,8 +117,10 @@ export function createAssetStore({ dataDir, usageFile, maxAssets = 5000 }) {
     const folderIds = new Set(folders.map((folder) => folder.id))
     for (const asset of assets) {
       asset.folderId = typeof asset.folderId === 'string' && folderIds.has(asset.folderId) ? asset.folderId : null
+      // 归档和删除是两个独立状态：归档只是素材库中的一个视图，删除才进入回收站。
       asset.archived = asset.archived === true
       asset.archivedAt = asset.archived ? Number(asset.archivedAt) || 0 : 0
+      asset.deletedAt = Number(asset.deletedAt) > 0 ? Number(asset.deletedAt) : 0
     }
     state = { version: 1, assets, folders }
     loaded = true
@@ -137,11 +139,38 @@ export function createAssetStore({ dataDir, usageFile, maxAssets = 5000 }) {
     await writeJsonAtomic(file, current).catch(() => {})
   }
 
+  function idSet(ids) {
+    return new Set((Array.isArray(ids) ? ids : [ids]).filter((item) => typeof item === 'string' && item !== ''))
+  }
+
+  async function setDeleted(ids, deleted) {
+    return run(async () => {
+      const current = await load()
+      const wanted = idSet(ids)
+      let changed = 0
+      const now = Date.now()
+      for (const asset of current.assets) {
+        if (!wanted.has(asset.id)) continue
+        if ((asset.deletedAt > 0) !== deleted) {
+          asset.deletedAt = deleted ? now : 0
+          changed += 1
+        }
+      }
+      if (changed > 0) await save(current)
+      return changed
+    })
+  }
+
   return {
     file,
-    async list() {
+    async list(options = {}) {
       const current = await load()
-      return clone([...current.assets].sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)))
+      const includeDeleted = options?.includeDeleted === true
+      return clone(
+        [...current.assets]
+          .filter((asset) => includeDeleted || !(asset.deletedAt > 0))
+          .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)),
+      )
     },
     async get(id) {
       if (typeof id !== 'string' || id === '') return null
@@ -172,6 +201,13 @@ export function createAssetStore({ dataDir, usageFile, maxAssets = 5000 }) {
         finalAsset.archived = wantedArchived
         finalAsset.archivedAt = wantedArchived
           ? Number(record?.archivedAt) || Number(existing?.archivedAt) || Date.now()
+          : 0
+        const wantedDeleted =
+          record && Object.prototype.hasOwnProperty.call(record, 'deletedAt')
+            ? Number(record.deletedAt) > 0
+            : existing?.deletedAt > 0
+        finalAsset.deletedAt = wantedDeleted
+          ? Number(record?.deletedAt) || Number(existing?.deletedAt) || Date.now()
           : 0
         const index = current.assets.findIndex((item) => item.id === finalAsset.id)
         if (index >= 0) current.assets[index] = finalAsset
@@ -271,9 +307,7 @@ export function createAssetStore({ dataDir, usageFile, maxAssets = 5000 }) {
       return run(async () => {
         const current = await load()
         const flag = archived === true
-        const wanted = new Set(
-          (Array.isArray(ids) ? ids : [ids]).filter((item) => typeof item === 'string' && item !== ''),
-        )
+        const wanted = idSet(ids)
         let changed = 0
         const now = Date.now()
         for (const asset of current.assets) {
@@ -286,6 +320,33 @@ export function createAssetStore({ dataDir, usageFile, maxAssets = 5000 }) {
         }
         if (changed > 0) await save(current)
         return changed
+      })
+    },
+    async trash(ids) {
+      return setDeleted(ids, true)
+    },
+    async restore(ids) {
+      return setDeleted(ids, false)
+    },
+    async purge(ids) {
+      return run(async () => {
+        const current = await load()
+        const wanted = idSet(ids)
+        const removed = current.assets.filter((asset) => wanted.has(asset.id) && asset.deletedAt > 0)
+        if (removed.length === 0) return []
+        current.assets = current.assets.filter((asset) => !wanted.has(asset.id) || !(asset.deletedAt > 0))
+        await save(current)
+        return clone(removed)
+      })
+    },
+    async purgeTrashed() {
+      return run(async () => {
+        const current = await load()
+        const removed = current.assets.filter((asset) => asset.deletedAt > 0)
+        if (removed.length === 0) return []
+        current.assets = current.assets.filter((asset) => !(asset.deletedAt > 0))
+        await save(current)
+        return clone(removed)
       })
     },
     async count() {
@@ -305,7 +366,9 @@ export function createTaskStore({ dataDir, maxTasks = 300 }) {
     if (loaded && state !== null) return state
     const raw = await readJson(file, () => ({ version: 1, tasks: [] }))
     const list = Array.isArray(raw?.tasks) ? raw.tasks : []
-    state = { version: 1, tasks: list.filter((task) => task && typeof task.id === 'string') }
+    const tasks = list.filter((task) => task && typeof task.id === 'string')
+    for (const task of tasks) task.deletedAt = Number(task.deletedAt) > 0 ? Number(task.deletedAt) : 0
+    state = { version: 1, tasks }
     loaded = true
     return state
   }
@@ -320,9 +383,14 @@ export function createTaskStore({ dataDir, maxTasks = 300 }) {
 
   return {
     file,
-    async list() {
+    async list(options = {}) {
       const current = await load()
-      return clone([...current.tasks].sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)))
+      const includeDeleted = options?.includeDeleted === true
+      return clone(
+        [...current.tasks]
+          .filter((task) => includeDeleted || !(task.deletedAt > 0))
+          .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)),
+      )
     },
     async get(id) {
       if (typeof id !== 'string' || id === '') return null
@@ -349,6 +417,62 @@ export function createTaskStore({ dataDir, maxTasks = 300 }) {
         current.tasks[index] = next
         await persist(current)
         return clone(next)
+      })
+    },
+    async trash(ids) {
+      return run(async () => {
+        const current = await load()
+        const wanted = new Set(
+          (Array.isArray(ids) ? ids : [ids]).filter((item) => typeof item === 'string' && item !== ''),
+        )
+        let changed = 0
+        const now = Date.now()
+        for (const task of current.tasks) {
+          if (!wanted.has(task.id) || task.deletedAt > 0) continue
+          task.deletedAt = now
+          changed += 1
+        }
+        if (changed > 0) await persist(current)
+        return changed
+      })
+    },
+    async restore(ids) {
+      return run(async () => {
+        const current = await load()
+        const wanted = new Set(
+          (Array.isArray(ids) ? ids : [ids]).filter((item) => typeof item === 'string' && item !== ''),
+        )
+        let changed = 0
+        for (const task of current.tasks) {
+          if (!wanted.has(task.id) || !(task.deletedAt > 0)) continue
+          task.deletedAt = 0
+          changed += 1
+        }
+        if (changed > 0) await persist(current)
+        return changed
+      })
+    },
+    async purge(ids) {
+      return run(async () => {
+        const current = await load()
+        const wanted = new Set(
+          (Array.isArray(ids) ? ids : [ids]).filter((item) => typeof item === 'string' && item !== ''),
+        )
+        const removed = current.tasks.filter((task) => wanted.has(task.id) && task.deletedAt > 0)
+        if (removed.length === 0) return []
+        current.tasks = current.tasks.filter((task) => !wanted.has(task.id) || !(task.deletedAt > 0))
+        await persist(current)
+        return clone(removed)
+      })
+    },
+    async purgeTrashed() {
+      return run(async () => {
+        const current = await load()
+        const removed = current.tasks.filter((task) => task.deletedAt > 0)
+        if (removed.length === 0) return []
+        current.tasks = current.tasks.filter((task) => !(task.deletedAt > 0))
+        await persist(current)
+        return clone(removed)
       })
     },
   }

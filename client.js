@@ -36,6 +36,8 @@ window.__ModuleLoader__.load({
     var PRICE_PATH = ROUTE + "/price";
     var ASSETS_PATH = ROUTE + "/assets";
     var ASSET_DELETE_PATH = ROUTE + "/assets/delete";
+    var ASSET_RESTORE_PATH = ROUTE + "/assets/restore";
+    var ASSET_PURGE_PATH = ROUTE + "/assets/purge";
     var ASSET_REVEAL_PATH = ROUTE + "/assets/reveal";
     var ASSET_MOVE_PATH = ROUTE + "/assets/move";
     var FOLDERS_PATH = ROUTE + "/folders";
@@ -44,6 +46,11 @@ window.__ModuleLoader__.load({
     var GENERATE_PATH = ROUTE + "/generate";
     var TASKS_PATH = ROUTE + "/tasks";
     var TASK_CANCEL_PATH = ROUTE + "/tasks/cancel";
+    var TASK_DELETE_PATH = ROUTE + "/tasks/delete";
+    var TASK_RESTORE_PATH = ROUTE + "/tasks/restore";
+    var TASK_PURGE_PATH = ROUTE + "/tasks/purge";
+    var RECYCLE_BIN_PATH = ROUTE + "/recycle-bin";
+    var RECYCLE_BIN_EMPTY_PATH = ROUTE + "/recycle-bin/empty";
     var REMOTE_MODELS_PATH = ROUTE + "/remote-models";
 
     var WORKBENCH_PANEL_ID = "dsh-media-workbench";
@@ -182,6 +189,281 @@ window.__ModuleLoader__.load({
       ".dmg-lightbox-stage { order: 1; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; padding: 44px 20px 16px; }",
       ".dmg-lightbox-img { margin: auto; display: block; border-radius: 6px; box-shadow: 0 8px 40px rgba(0,0,0,.5); background: rgba(255,255,255,.04); }",
       ".dmg-lightbox-caption { order: 2; padding: 0 20px 10px; color: rgba(255,255,255,.82); font-size: 12px; text-align: center; white-space: pre-wrap; word-break: break-word; line-height: 1.55; max-height: 22vh; overflow: auto; overscroll-behavior: contain; flex-shrink: 0; }",
+      "/* ---- 2026 workbench refresh ---- */",
+      ".dmg-wb { --dmg-line: var(--dsw-alias-border-l1, rgba(128,128,128,.22)); --dmg-brand: var(--dsw-alias-brand-primary, #4a6cf7); --dmg-brand-soft: var(--dsw-alias-brand-soft, rgba(74,108,247,.10)); --dmg-panel: var(--dsw-alias-bg-base, #fff); padding: 30px 32px 64px; background: radial-gradient(1100px 520px at 12% -10%, rgba(74,108,247,.10), transparent 62%), rgba(247,249,253,.86); }",
+      "body[data-ds-dark-theme] .dmg-wb { --dmg-panel: rgba(20,25,36,.72); background: radial-gradient(1100px 520px at 12% -10%, rgba(76,112,255,.14), transparent 62%), rgba(10,13,20,.74); }",
+      ".dmg-wb-inner { max-width: 1320px; gap: 20px; }",
+      ".dmg-wb-head { align-items: center; gap: 24px; }",
+      ".dmg-wb-brand { display: flex; align-items: center; gap: 14px; min-width: 0; }",
+      ".dmg-brand-mark { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; flex-shrink: 0; font-size: 20px; font-weight: 700; letter-spacing: -.04em; color: #fff; background: linear-gradient(135deg, #4f7cff 0%, #7c5cff 55%, #2cc7c0 120%); box-shadow: 0 8px 24px rgba(79,124,255,.28), inset 0 1px 0 rgba(255,255,255,.35); }",
+      ".dmg-eyebrow { margin-bottom: 2px; font-size: 10px; font-weight: 700; letter-spacing: .18em; color: var(--dsw-alias-label-tertiary, #8b93a5); }",
+      ".dmg-wb-title { margin: 0; font-size: 28px; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }",
+      ".dmg-wb-sub { margin: 6px 0 0; font-size: 12px; color: var(--dsw-alias-label-secondary, #666); line-height: 1.55; }",
+      ".dmg-wb-dirbox { flex-direction: row; align-items: center; gap: 10px; min-width: 0; max-width: 100%; padding: 7px 8px 7px 12px; border: 1px solid var(--dmg-line); border-radius: 14px; background: var(--dsw-alias-bg-subtle, rgba(127,127,127,.05)); box-shadow: 0 1px 2px rgba(16,24,40,.03); }",
+      ".dmg-dir-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 340px; }",
+      ".dmg-dir-label { font-size: 10px; font-weight: 600; letter-spacing: .06em; color: var(--dsw-alias-label-tertiary, #8b93a5); }",
+      ".dmg-wb-dir { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.5; color: var(--dsw-alias-label-secondary, #666); }",
+      ".dmg-dir-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }",
+      ".dmg-dir-settings { width: 30px; height: 30px; background: transparent; }",
+      ".dmg-wb-tabs { display: flex; align-self: flex-start; max-width: 100%; gap: 4px; padding: 5px; border-radius: 14px; border: 1px solid var(--dmg-line); background: var(--dsw-alias-bg-subtle, rgba(127,127,127,.07)); overflow-x: auto; }",
+      ".dmg-wb-tab { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 10px; white-space: nowrap; font-size: 13px; transition: background .15s ease, color .15s ease, box-shadow .15s ease; }",
+      ".dmg-wb-tab:hover { background: rgba(127,127,127,.08); color: var(--dsw-alias-label-primary, #111); }",
+      ".dmg-wb-tab[data-on='1'] { background: var(--dsw-alias-bg-base, #fff); color: var(--dsw-alias-label-primary, #111); box-shadow: 0 1px 3px rgba(0,0,0,.10), 0 1px 1px rgba(0,0,0,.04); }",
+      ".dmg-wb-tab-count { min-width: 20px; height: 18px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; background: rgba(127,127,127,.14); color: var(--dsw-alias-label-secondary, #666); }",
+      ".dmg-wb-tab-count[data-tone='live'] { background: var(--dsw-alias-brand-soft, rgba(74,108,247,.10)); color: var(--dsw-alias-brand-primary, #4a6cf7); }",
+      ".dmg-wb-tab-count[data-tone='trash'] { background: var(--dsw-alias-state-danger-soft, rgba(180,35,24,.10)); color: var(--dsw-alias-state-danger-primary, #b42318); }",
+      ".dmg-btn { transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease; }",
+      ".dmg-btn.small { padding: 5px 10px; border-radius: 8px; font-size: 12px; }",
+      ".dmg-btn.primary { background: linear-gradient(135deg, #4f7cff, #3b6bf0); border-color: #3b6cf0; box-shadow: 0 2px 8px rgba(59,108,240,.22); }",
+      ".dmg-btn.primary:hover:not(:disabled) { background: linear-gradient(135deg, #446ff0, #315fdf); }",
+      ".dmg-btn.danger-ghost { color: var(--dsw-alias-state-danger-primary, #b42318); border-color: var(--dsw-alias-state-danger-primary, #b42318); background: transparent; }",
+      ".dmg-btn.danger-ghost:hover:not(:disabled) { background: var(--dsw-alias-state-danger-soft, rgba(180,35,24,.08)); }",
+      ".dmg-btn.danger-text { color: var(--dsw-alias-state-danger-primary, #b42318); }",
+      ".dmg-btn:disabled { opacity: .48; cursor: default; }",
+      ".dmg-wb button:focus-visible, .dmg-wb summary:focus-visible, .dmg-wb select:focus-visible, .dmg-wb input:focus-visible, .dmg-wb textarea:focus-visible { outline: 2px solid var(--dmg-brand); outline-offset: 2px; }",
+      ".dmg-library { display: grid; grid-template-columns: 214px minmax(0, 1fr); border: 1px solid var(--dmg-line); border-radius: 20px; background: var(--dmg-panel); box-shadow: 0 8px 30px rgba(16,24,40,.04); }",
+      "body[data-ds-dark-theme] .dmg-library, body[data-ds-dark-theme] .dmg-recycle, body[data-ds-dark-theme] .dmg-tasks { background: rgba(20,25,36,.68); box-shadow: 0 10px 32px rgba(0,0,0,.20); }",
+      ".dmg-lib-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 18px 12px 16px; border-right: 1px solid var(--dmg-line); border-radius: 19px 0 0 19px; background: rgba(127,127,127,.045); }",
+      "body[data-ds-dark-theme] .dmg-lib-side { background: rgba(255,255,255,.025); }",
+      ".dmg-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px; }",
+      ".dmg-side-title { font-size: 13px; font-weight: 600; }",
+      ".dmg-side-note { font-size: 10px; color: var(--dsw-alias-label-tertiary, #8b93a5); }",
+      ".dmg-folder-list { display: flex; flex-direction: column; gap: 2px; min-width: 0; }",
+      ".dmg-folder-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 9px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--dsw-alias-label-secondary, #555); font: inherit; font-size: 12px; text-align: left; cursor: pointer; transition: background .15s ease, color .15s ease; }",
+      ".dmg-folder-item:hover { background: rgba(127,127,127,.08); color: var(--dsw-alias-label-primary, #111); }",
+      ".dmg-folder-item[data-on='1'] { background: var(--dmg-brand-soft); border-color: rgba(74,108,247,.16); color: var(--dmg-brand); font-weight: 600; }",
+      ".dmg-folder-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
+      ".dmg-folder-count { flex-shrink: 0; font-size: 10px; opacity: .75; font-variant-numeric: tabular-nums; }",
+      ".dmg-folder-create, .dmg-folder-manage { display: flex; flex-direction: column; gap: 7px; padding: 12px 6px 0; border-top: 1px solid var(--dmg-line); }",
+      ".dmg-side-label { font-size: 10px; font-weight: 600; letter-spacing: .06em; color: var(--dsw-alias-label-tertiary, #8b93a5); }",
+      ".dmg-folder-create-row { display: flex; gap: 6px; }",
+      ".dmg-side-input { flex: 1; width: auto; min-width: 0; height: 28px; border-radius: 8px; font-size: 12px; }",
+      ".dmg-folder-current-row { display: flex; align-items: center; gap: 7px; min-width: 0; padding-top: 1px; }",
+      ".dmg-folder-current-dot { width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; background: linear-gradient(135deg, #5b83ff, #8a63ff); box-shadow: 0 0 0 3px rgba(91,131,255,.12); }",
+      ".dmg-folder-current { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
+      ".dmg-folder-manage-actions { display: flex; align-items: center; gap: 1px; flex-shrink: 0; margin-left: auto; }",
+      ".dmg-folder-action { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: 7px; background: transparent; color: var(--dsw-alias-label-tertiary, #8b93a5); cursor: pointer; transition: background .15s ease, color .15s ease, transform .15s ease; }",
+      ".dmg-folder-action:hover { background: var(--dmg-brand-soft); color: var(--dmg-brand); }",
+      ".dmg-folder-action.danger:hover { background: var(--dsw-alias-state-danger-soft, rgba(180,35,24,.10)); color: var(--dsw-alias-state-danger-primary, #b42318); }",
+      ".dmg-folder-action:active { transform: scale(.94); }",
+      ".dmg-folder-edit { display: flex; align-items: center; gap: 4px; min-width: 0; }",
+      ".dmg-folder-edit .dmg-side-input { height: 30px; border-radius: 9px; }",
+      ".dmg-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; flex-shrink: 0; border: 1px solid var(--dmg-line, rgba(128,128,128,.24)); border-radius: 9px; background: var(--dsw-alias-bg-base, #fff); color: var(--dsw-alias-label-secondary, #666); font: inherit; cursor: pointer; transition: background .15s ease, color .15s ease, border-color .15s ease, transform .15s ease; }",
+      ".dmg-icon-btn:hover:not(:disabled) { border-color: rgba(74,108,247,.30); background: var(--dmg-brand-soft, rgba(74,108,247,.10)); color: var(--dmg-brand, #4a6cf7); }",
+      ".dmg-icon-btn:active:not(:disabled) { transform: scale(.95); }",
+      ".dmg-icon-btn:disabled { opacity: .48; cursor: default; }",
+      ".dmg-icon-btn.danger:hover:not(:disabled) { border-color: rgba(180,35,24,.28); background: var(--dsw-alias-state-danger-soft, rgba(180,35,24,.10)); color: var(--dsw-alias-state-danger-primary, #b42318); }",
+      ".dmg-icon-btn.dmg-icon-confirm { background: #4a6cf7; border-color: #4a6cf7; color: #fff; box-shadow: 0 2px 6px rgba(59,97,236,.24); }",
+      ".dmg-icon-btn.dmg-icon-confirm:hover:not(:disabled) { background: #3b61ec; border-color: #3b61ec; color: #fff; }",
+      "body[data-ds-dark-theme] .dmg-icon-btn { background: rgba(255,255,255,.04); color: #aab3c5; }",
+      "body[data-ds-dark-theme] .dmg-icon-btn.dmg-icon-confirm { background: #4a6cf7; border-color: #4a6cf7; color: #fff; }",
+      "body[data-ds-dark-theme] .dmg-folder-action { color: #8b96aa; }",
+      ".dmg-modal-panel .dmg-icon-btn { background: rgba(127,127,127,.08); color: inherit; border-color: rgba(128,128,128,.30); }",
+      ".dmg-modal-panel .dmg-icon-btn:hover:not(:disabled) { background: rgba(74,108,247,.14); color: var(--dsw-alias-brand-primary, #4a6cf7); }",
+      ".dmg-modal-panel .dmg-btn.primary { color: #fff; border-color: #3b6cf0; }",
+      ".dmg-modal button:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #4a6cf7); outline-offset: 2px; }",
+      ".dmg-settings-modal { z-index: 60; }",
+      ".dmg-settings-panel { width: min(560px, 100%); max-height: none; overflow: visible; gap: 16px; padding: 20px 22px; border-radius: 18px; }",
+      ".dmg-settings-kicker { margin-top: 3px; font-size: 12px; color: #7b8496; }",
+      "body[data-ds-dark-theme] .dmg-settings-kicker { color: #98a2b3; }",
+      ".dmg-settings-field { display: flex; flex-direction: column; gap: 8px; }",
+      ".dmg-settings-label-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }",
+      ".dmg-settings-label { font-size: 13px; font-weight: 600; }",
+      ".dmg-settings-reset { padding: 0; border: none; background: transparent; color: var(--dsw-alias-brand-primary, #4a6cf7); font: inherit; font-size: 12px; cursor: pointer; }",
+      ".dmg-settings-reset:hover { text-decoration: underline; }",
+      ".dmg-settings-input { width: 100%; height: 40px; padding: 0 12px; border: 1px solid rgba(128,128,128,.32); border-radius: 10px; background: rgba(127,127,127,.06); color: inherit; font: inherit; font-size: 13px; }",
+      "body[data-ds-dark-theme] .dmg-settings-input { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.16); }",
+      ".dmg-settings-input::placeholder { color: #8b93a5; opacity: .75; }",
+      ".dmg-settings-input:focus { outline: none; border-color: var(--dsw-alias-brand-primary, #4a6cf7); box-shadow: 0 0 0 3px rgba(74,108,247,.14); }",
+      ".dmg-settings-hint { margin: 0; font-size: 12px; line-height: 1.65; color: #6b7280; }",
+      "body[data-ds-dark-theme] .dmg-settings-hint { color: #9aa3b2; }",
+      ".dmg-settings-default { margin: 0; font-size: 11px; line-height: 1.55; color: #8b93a5; word-break: break-all; }",
+      ".dmg-settings-error { padding: 8px 10px; border: 1px solid rgba(180,35,24,.28); border-radius: 9px; background: rgba(180,35,24,.08); color: #d6453b; font-size: 12px; }",
+      "body[data-ds-dark-theme] .dmg-settings-error { color: #ff9d95; }",
+      ".dmg-settings-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 2px; }",
+      ".dmg-settings-actions .dmg-btn { min-width: 78px; height: 34px; border-radius: 9px; }",
+      ".dmg-library-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 20px 22px 24px; }",
+      ".dmg-lib-head { align-items: flex-start; gap: 16px; }",
+      ".dmg-lib-title-wrap { min-width: 0; }",
+      ".dmg-lib-title { margin: 2px 0 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }",
+      ".dmg-lib-total { padding: 2px 8px; border-radius: 999px; background: rgba(127,127,127,.10); color: var(--dsw-alias-label-secondary, #666); font-size: 11px; font-weight: 500; }",
+      ".dmg-lib-desc { max-width: 620px; margin: 5px 0 0; color: var(--dsw-alias-label-secondary, #666); font-size: 12px; line-height: 1.6; }",
+      ".dmg-lib-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }",
+      ".dmg-lib-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(127,127,127,.09); }",
+      ".dmg-seg { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 10px; border: none; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-secondary, #666); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }",
+      ".dmg-seg[data-on='1'] { background: var(--dsw-alias-bg-base, #fff); color: var(--dsw-alias-label-primary, #111); box-shadow: 0 1px 2px rgba(0,0,0,.12); }",
+      "body[data-ds-dark-theme] .dmg-wb-tab[data-on='1'], body[data-ds-dark-theme] .dmg-seg[data-on='1'] { background: rgba(255,255,255,.10); color: #f4f6fb; }",
+      ".dmg-seg-count { font-size: 10px; opacity: .7; font-variant-numeric: tabular-nums; }",
+      ".dmg-lib-tools { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }",
+      ".dmg-kind-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; }",
+      ".dmg-chip-count { font-size: 10px; opacity: .65; font-variant-numeric: tabular-nums; }",
+      ".dmg-lib-result { color: var(--dsw-alias-label-tertiary, #8b93a5); font-size: 11px; font-variant-numeric: tabular-nums; }",
+      ".dmg-grid { grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 14px; align-items: stretch; }",
+      ".dmg-asset { position: relative; overflow: visible; border: 1px solid var(--dmg-line); border-radius: 16px; background: var(--dsw-alias-bg-base, #fff); box-shadow: 0 1px 2px rgba(16,24,40,.04); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }",
+      ".dmg-asset:hover { transform: translateY(-2px); border-color: rgba(74,108,247,.28); box-shadow: 0 10px 26px rgba(16,24,40,.10); }",
+      "body[data-ds-dark-theme] .dmg-asset { background: rgba(255,255,255,.03); }",
+      "body[data-ds-dark-theme] .dmg-asset:hover { box-shadow: 0 12px 28px rgba(0,0,0,.32); }",
+      ".dmg-asset-media { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 10; min-height: 0; max-height: none; overflow: hidden; border-radius: 15px 15px 0 0; background: linear-gradient(135deg, rgba(127,127,127,.12), rgba(127,127,127,.04)); }",
+      ".dmg-asset-media img, .dmg-asset-media video { display: block; width: 100%; height: 100%; max-height: none; object-fit: cover; }",
+      ".dmg-asset-media video { object-fit: contain; background: #0c1017; }",
+      ".dmg-asset-open { width: 100%; height: 100%; }",
+      ".dmg-asset-open img { width: 100%; height: 100%; max-height: none; object-fit: cover; transition: transform .35s ease; }",
+      ".dmg-asset:hover .dmg-asset-open img { transform: scale(1.025); }",
+      ".dmg-asset-badge { position: absolute; top: 10px; left: 10px; z-index: 2; padding: 3px 8px; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; background: rgba(12,16,24,.58); color: #fff; font-size: 10px; font-weight: 600; line-height: 1.4; letter-spacing: .03em; backdrop-filter: blur(8px); }",
+      ".dmg-asset-badge.archived { left: auto; right: 10px; border-color: rgba(255,255,255,.30); background: rgba(255,255,255,.86); color: #3b4252; }",
+      "body[data-ds-dark-theme] .dmg-asset-badge.archived { background: rgba(28,34,48,.88); color: #e4e8f0; }",
+      ".dmg-asset-duration { position: absolute; right: 10px; bottom: 10px; z-index: 2; padding: 3px 7px; border-radius: 7px; background: rgba(8,11,18,.68); color: #fff; font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; backdrop-filter: blur(8px); }",
+      ".dmg-asset-body { flex: 1; gap: 7px; padding: 12px 13px; }",
+      ".dmg-asset-prompt { min-height: 40px; font-size: 13px; line-height: 1.55; -webkit-line-clamp: 2; }",
+      ".dmg-asset-meta { font-size: 10.5px; line-height: 1.45; letter-spacing: .01em; }",
+      ".dmg-card-info { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }",
+      ".dmg-card-folder { display: inline-flex; align-items: center; gap: 5px; flex: 1; min-width: 0; }",
+      ".dmg-card-folder-label { flex-shrink: 0; color: var(--dsw-alias-label-tertiary, #8b93a5); font-size: 10px; }",
+      ".dmg-card-folder .dmg-folder-select { flex: 1; min-width: 0; max-width: 112px; height: 24px; padding: 0 5px; border-color: transparent; border-radius: 7px; background: rgba(127,127,127,.06); color: var(--dsw-alias-label-secondary, #666); font-size: 11px; }",
+      ".dmg-card-folder .dmg-folder-select:hover { border-color: var(--dmg-line); }",
+      ".dmg-asset-time { flex-shrink: 0; font-size: 10.5px; opacity: .8; }",
+      ".dmg-asset-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; padding-top: 8px; border-top: 1px solid var(--dmg-line); }",
+      ".dmg-card-btn { padding: 5px 9px; border: 1px solid var(--dmg-line); border-radius: 8px; background: rgba(127,127,127,.04); color: var(--dsw-alias-label-primary, #111); font: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }",
+      ".dmg-card-btn:hover { background: var(--dmg-brand-soft); border-color: rgba(74,108,247,.25); color: var(--dmg-brand); }",
+      ".dmg-card-link { padding: 4px 2px; border: none; background: transparent; color: var(--dsw-alias-label-secondary, #666); font: inherit; font-size: 11.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }",
+      ".dmg-card-link:hover { color: var(--dmg-brand); }",
+      ".dmg-card-link.danger { color: var(--dsw-alias-state-danger-primary, #b42318); }",
+      ".dmg-more { position: relative; margin-left: auto; }",
+      ".dmg-more > summary { list-style: none; padding: 5px 6px; border-radius: 7px; user-select: none; }",
+      ".dmg-more > summary::-webkit-details-marker { display: none; }",
+      ".dmg-more > summary::after { content: '⌄'; display: inline-block; margin-left: 4px; transform: translateY(-1px); transition: transform .15s ease; }",
+      ".dmg-more[open] > summary::after { transform: translateY(-1px) rotate(180deg); }",
+      ".dmg-more > summary:hover { background: rgba(127,127,127,.08); color: var(--dsw-alias-label-primary, #111); }",
+      ".dmg-more-menu { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 30; min-width: 128px; display: flex; flex-direction: column; gap: 1px; padding: 5px; border: 1px solid var(--dmg-line); border-radius: 11px; background: var(--dsw-alias-bg-base, #fff); box-shadow: 0 10px 30px rgba(16,24,40,.16); }",
+      "body[data-ds-dark-theme] .dmg-more-menu { background: #1c2230; box-shadow: 0 12px 32px rgba(0,0,0,.45); }",
+      ".dmg-more-menu button { padding: 7px 9px; border: none; border-radius: 7px; background: transparent; color: inherit; font: inherit; font-size: 12px; text-align: left; white-space: nowrap; cursor: pointer; }",
+      ".dmg-more-menu button:hover { background: rgba(127,127,127,.10); }",
+      ".dmg-more-menu button.danger { color: var(--dsw-alias-state-danger-primary, #b42318); }",
+      ".dmg-lib-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 54px 16px 60px; border: 1px dashed var(--dmg-line); border-radius: 14px; background: rgba(127,127,127,.025); text-align: center; }",
+      ".dmg-lib-empty-art { width: 52px; height: 52px; display: grid; place-items: center; margin-bottom: 4px; border-radius: 16px; background: var(--dmg-brand-soft); color: var(--dmg-brand); font-size: 22px; }",
+      ".dmg-lib-empty h3 { margin: 0; font-size: 14px; font-weight: 600; }",
+      ".dmg-lib-empty p { max-width: 440px; margin: 0; color: var(--dsw-alias-label-secondary, #666); font-size: 12px; line-height: 1.65; }",
+      ".dmg-lib-empty-actions { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }",
+      ".dmg-tasks { gap: 0; padding: 16px 18px; border: 1px solid var(--dmg-line); border-radius: 18px; }",
+      ".dmg-tasks-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 10px; }",
+      ".dmg-tasks-sub { margin-top: 3px; color: var(--dsw-alias-label-secondary, #666); font-size: 11px; line-height: 1.5; }",
+      ".dmg-tasks-count { padding: 2px 8px; border-radius: 999px; background: rgba(127,127,127,.10); color: var(--dsw-alias-label-secondary, #666); font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }",
+      ".dmg-task { gap: 16px; padding: 12px 0; border-top: 1px solid var(--dmg-line); }",
+      ".dmg-task-main { gap: 5px; }",
+      ".dmg-task-prompt { font-size: 12px; line-height: 1.55; }",
+      ".dmg-task-actions { justify-content: flex-end; gap: 6px; }",
+      ".dmg-recycle { display: flex; flex-direction: column; gap: 20px; padding: 22px; border: 1px solid var(--dmg-line); border-radius: 20px; background: var(--dmg-panel); box-shadow: 0 8px 30px rgba(16,24,40,.04); }",
+      ".dmg-recycle-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }",
+      ".dmg-recycle-title { margin: 2px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }",
+      ".dmg-recycle-desc { max-width: 640px; margin: 5px 0 0; color: var(--dsw-alias-label-secondary, #666); font-size: 12px; line-height: 1.65; }",
+      ".dmg-recycle-head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }",
+      ".dmg-recycle-total { padding: 4px 10px; border-radius: 999px; background: rgba(127,127,127,.08); color: var(--dsw-alias-label-secondary, #666); font-size: 11px; font-variant-numeric: tabular-nums; }",
+      ".dmg-recycle-section { display: flex; flex-direction: column; gap: 10px; }",
+      ".dmg-recycle-section + .dmg-recycle-section { padding-top: 18px; border-top: 1px solid var(--dmg-line); }",
+      ".dmg-recycle-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }",
+      ".dmg-recycle-section-head h3 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 14px; font-weight: 600; }",
+      ".dmg-recycle-count { padding: 1px 7px; border-radius: 999px; background: rgba(127,127,127,.10); color: var(--dsw-alias-label-secondary, #666); font-size: 10px; font-weight: 600; }",
+      ".dmg-recycle-hint { color: var(--dsw-alias-label-tertiary, #8b93a5); font-size: 11px; line-height: 1.5; }",
+      ".dmg-trash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }",
+      ".dmg-trash-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--dmg-line); border-radius: 14px; background: var(--dsw-alias-bg-base, #fff); overflow: hidden; }",
+      "body[data-ds-dark-theme] .dmg-trash-card, body[data-ds-dark-theme] .dmg-trash-task { background: rgba(255,255,255,.03); }",
+      ".dmg-trash-thumb { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 13px 13px 0 0; background: rgba(127,127,127,.08); }",
+      ".dmg-trash-thumb img, .dmg-trash-thumb video { display: block; width: 100%; height: 100%; object-fit: cover; }",
+      ".dmg-trash-thumb video { object-fit: contain; background: #0b0f16; }",
+      ".dmg-trash-body { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 11px 12px 12px; }",
+      ".dmg-trash-prompt { font-size: 12.5px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }",
+      ".dmg-trash-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-secondary, #666); font-size: 10.5px; }",
+      ".dmg-trash-when { color: var(--dsw-alias-label-secondary, #666); font-size: 10.5px; opacity: .85; }",
+      ".dmg-trash-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: auto; padding-top: 7px; border-top: 1px solid var(--dmg-line); }",
+      ".dmg-trash-tasks { display: flex; flex-direction: column; gap: 8px; }",
+      ".dmg-trash-task { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 12px 14px; border: 1px solid var(--dmg-line); border-radius: 12px; background: rgba(127,127,127,.025); }",
+      ".dmg-trash-task-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }",
+      ".dmg-trash-task .dmg-trash-actions { flex-shrink: 0; margin-top: 0; padding-top: 0; border-top: none; }",
+      ".dmg-trash-task .dmg-trash-when { margin-left: auto; }",
+      ".dmg-trash-note { margin-top: 2px; padding: 5px 8px; border-radius: 8px; background: var(--dsw-alias-state-warning-soft, rgba(180,120,0,.08)); color: var(--dsw-alias-state-warning-primary, #9a6700); font-size: 11px; line-height: 1.5; }",
+      ".dmg-recycle-empty { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 56px 16px 62px; border: 1px dashed var(--dmg-line); border-radius: 14px; text-align: center; }",
+      ".dmg-recycle-empty-icon { width: 58px; height: 58px; display: grid; place-items: center; margin-bottom: 4px; border-radius: 18px; background: rgba(127,127,127,.08); color: var(--dsw-alias-label-secondary, #666); }",
+      ".dmg-recycle-empty h3 { margin: 0; font-size: 14px; font-weight: 600; }",
+      ".dmg-recycle-empty p { max-width: 450px; margin: 0; color: var(--dsw-alias-label-secondary, #666); font-size: 12px; line-height: 1.65; }",
+      "@media (max-width: 820px) { .dmg-wb { padding: 20px 16px 48px; } .dmg-wb-inner { gap: 16px; } .dmg-wb-title { font-size: 24px; } .dmg-wb-dirbox { align-items: center; } .dmg-library { grid-template-columns: 1fr; } .dmg-lib-side { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,220px); align-items: start; gap: 12px 16px; padding: 14px; border-right: none; border-bottom: 1px solid var(--dmg-line); border-radius: 19px 19px 0 0; } .dmg-side-head { grid-column: 1 / -1; padding: 0; } .dmg-folder-list { grid-column: 1; } .dmg-folder-create { grid-column: 2; padding: 0; border-top: none; } .dmg-folder-manage { grid-column: 1 / -1; } .dmg-lib-head { flex-direction: column; } .dmg-lib-actions { width: 100%; justify-content: space-between; } .dmg-task { flex-direction: column; gap: 8px; } .dmg-task-actions { justify-content: flex-start; } .dmg-trash-task { flex-direction: column; gap: 10px; } .dmg-trash-task .dmg-trash-actions { width: 100%; padding-top: 8px; border-top: 1px solid var(--dmg-line); } }",
+      "@media (max-width: 560px) { .dmg-wb { padding: 16px 12px 40px; } .dmg-wb-brand { align-items: flex-start; gap: 10px; } .dmg-brand-mark { width: 38px; height: 38px; border-radius: 12px; font-size: 17px; } .dmg-wb-title { font-size: 22px; } .dmg-wb-dirbox { width: 100%; } .dmg-wb-dir { max-width: 100%; } .dmg-wb-tabs { width: 100%; } .dmg-wb-tab { flex: 1 1 auto; justify-content: center; padding: 8px 10px; } .dmg-lib-side { display: flex; } .dmg-library-main, .dmg-recycle { padding: 16px 14px 18px; } .dmg-grid, .dmg-trash-grid { grid-template-columns: 1fr; } .dmg-lib-actions { align-items: stretch; } .dmg-lib-switch { flex: 1; } .dmg-seg { flex: 1; } .dmg-recycle-head-actions { width: 100%; justify-content: space-between; } .dmg-card-info { flex-wrap: wrap; } .dmg-card-folder { flex: 1 1 100%; } .dmg-asset-actions { gap: 7px; } }",
+      "/* ---- theme contrast pass ---- */",
+      ".dmg-wb, .dmg-modal, .dmg-lightbox { --dmg-text: #1a2433; --dmg-text-2: #526075; --dmg-text-3: #667085; --dmg-line: rgba(15,23,42,.16); --dmg-line-strong: rgba(15,23,42,.24); --dmg-hover: rgba(15,23,42,.06); --dmg-brand: #2450c8; --dmg-brand-soft: rgba(36,80,200,.09); --dmg-brand-line: rgba(36,80,200,.38); --dmg-danger-text: #b42318; --dmg-danger-soft: rgba(180,35,24,.09); --dmg-danger-line: rgba(180,35,24,.42); --dmg-success-text: #17663a; --dmg-success-soft: rgba(22,163,74,.10); --dmg-accent-bg: #2450c8; --dmg-accent-bg-hover: #1b3fa8; --dmg-on-accent: #fff; --dmg-surface: #fff; --dmg-selected: #fff; }",
+      "body[data-ds-dark-theme] .dmg-wb, body[data-ds-dark-theme] .dmg-modal, body[data-ds-dark-theme] .dmg-lightbox { --dmg-text: #f2f5fa; --dmg-text-2: #bcc7d8; --dmg-text-3: #9eabc0; --dmg-line: rgba(255,255,255,.16); --dmg-line-strong: rgba(255,255,255,.24); --dmg-hover: rgba(255,255,255,.08); --dmg-brand: #a8c2ff; --dmg-brand-soft: rgba(117,154,255,.16); --dmg-brand-line: rgba(168,194,255,.48); --dmg-danger-text: #ff9e94; --dmg-danger-soft: rgba(255,120,110,.14); --dmg-danger-line: rgba(255,158,148,.48); --dmg-success-text: #8ee6ae; --dmg-success-soft: rgba(52,211,153,.14); --dmg-accent-bg: #315ad4; --dmg-accent-bg-hover: #3d67e2; --dmg-on-accent: #fff; --dmg-surface: #1c2230; --dmg-selected: rgba(255,255,255,.10); }",
+      ".dmg-wb .dmg-btn { color: var(--dmg-text); border-color: var(--dmg-line-strong); }",
+      ".dmg-wb .dmg-btn:hover:not(:disabled) { background: var(--dmg-hover); color: var(--dmg-text); }",
+      ".dmg-btn.primary, .dmg-modal .dmg-btn.primary { background: var(--dmg-accent-bg); border-color: var(--dmg-accent-bg); color: var(--dmg-on-accent); box-shadow: 0 2px 8px rgba(20,52,130,.22); }",
+      ".dmg-btn.primary:hover:not(:disabled), .dmg-modal .dmg-btn.primary:hover:not(:disabled) { background: var(--dmg-accent-bg-hover); border-color: var(--dmg-accent-bg-hover); color: var(--dmg-on-accent); }",
+      ".dmg-btn.danger-ghost, .dmg-wb .dmg-btn.danger-ghost { color: var(--dmg-danger-text); border-color: var(--dmg-danger-line); background: transparent; }",
+      ".dmg-btn.danger-ghost:hover:not(:disabled), .dmg-wb .dmg-btn.danger-ghost:hover:not(:disabled) { background: var(--dmg-danger-soft); color: var(--dmg-danger-text); border-color: var(--dmg-danger-text); }",
+      ".dmg-btn.danger-text, .dmg-wb .dmg-btn.danger-text { color: var(--dmg-danger-text); }",
+      ".dmg-btn.danger-text:hover:not(:disabled), .dmg-wb .dmg-btn.danger-text:hover:not(:disabled) { background: var(--dmg-danger-soft); color: var(--dmg-danger-text); }",
+      ".dmg-wb .dmg-link { color: var(--dmg-brand); }",
+      ".dmg-wb .dmg-link.danger { color: var(--dmg-danger-text); }",
+      ".dmg-wb .dmg-card-btn { color: var(--dmg-text); border-color: var(--dmg-line-strong); background: transparent; }",
+      ".dmg-wb .dmg-card-btn:hover { background: var(--dmg-brand-soft); border-color: var(--dmg-brand-line); color: var(--dmg-brand); }",
+      ".dmg-wb .dmg-card-link { color: var(--dmg-text-2); }",
+      ".dmg-wb .dmg-card-link:hover { color: var(--dmg-brand); }",
+      ".dmg-wb .dmg-card-link.danger { color: var(--dmg-danger-text); }",
+      ".dmg-wb .dmg-card-link.danger:hover { color: var(--dmg-danger-text); background: var(--dmg-danger-soft); }",
+      ".dmg-wb .dmg-more-menu, body[data-ds-dark-theme] .dmg-more-menu { background: var(--dmg-surface); border-color: var(--dmg-line-strong); }",
+      ".dmg-wb .dmg-more-menu button { color: var(--dmg-text); }",
+      ".dmg-wb .dmg-more-menu button:hover { background: var(--dmg-hover); color: var(--dmg-text); }",
+      ".dmg-wb .dmg-more-menu button.danger { color: var(--dmg-danger-text); }",
+      ".dmg-wb .dmg-more-menu button.danger:hover { background: var(--dmg-danger-soft); color: var(--dmg-danger-text); }",
+      ".dmg-wb .dmg-chip, .dmg-wb .dmg-folder-chip { color: var(--dmg-text-2); border-color: var(--dmg-line-strong); }",
+      ".dmg-wb .dmg-chip:hover, .dmg-wb .dmg-folder-chip:hover { color: var(--dmg-text); background: var(--dmg-hover); }",
+      ".dmg-wb .dmg-chip[data-on='1'], .dmg-wb .dmg-folder-chip[data-on='1'] { color: var(--dmg-brand); border-color: var(--dmg-brand-line); background: var(--dmg-brand-soft); }",
+      ".dmg-wb .dmg-chip[data-on='1']:hover, .dmg-wb .dmg-folder-chip[data-on='1']:hover { color: var(--dmg-brand); background: var(--dmg-brand-soft); }",
+      ".dmg-wb .dmg-wb-tab { color: var(--dmg-text-2); }",
+      ".dmg-wb .dmg-wb-tab:hover { background: var(--dmg-hover); color: var(--dmg-text); }",
+      ".dmg-wb .dmg-wb-tab[data-on='1'] { background: var(--dmg-selected); color: var(--dmg-text); }",
+      ".dmg-wb .dmg-seg { color: var(--dmg-text-2); }",
+      ".dmg-wb .dmg-seg[data-on='1'] { background: var(--dmg-selected); color: var(--dmg-text); }",
+      ".dmg-wb .dmg-wb-tab-count { color: var(--dmg-text-2); background: var(--dmg-hover); }",
+      ".dmg-wb .dmg-wb-tab-count[data-tone='live'] { color: var(--dmg-brand); background: var(--dmg-brand-soft); }",
+      ".dmg-wb .dmg-wb-tab-count[data-tone='trash'] { color: var(--dmg-danger-text); background: var(--dmg-danger-soft); }",
+      ".dmg-wb .dmg-status-chip { color: var(--dmg-text-2); background: var(--dmg-hover); }",
+      ".dmg-wb .dmg-status-chip[data-state='succeeded'] { color: var(--dmg-success-text); background: var(--dmg-success-soft); }",
+      ".dmg-wb .dmg-status-chip[data-state='failed'], .dmg-wb .dmg-status-chip[data-state='cancelled'] { color: var(--dmg-danger-text); background: var(--dmg-danger-soft); }",
+      ".dmg-wb .dmg-status-chip[data-state='running'], .dmg-wb .dmg-status-chip[data-state='queued'] { color: var(--dmg-brand); background: var(--dmg-brand-soft); }",
+      ".dmg-wb .dmg-notice.ok { color: var(--dmg-success-text); background: var(--dmg-success-soft); }",
+      ".dmg-wb .dmg-notice.err { color: var(--dmg-danger-text); background: var(--dmg-danger-soft); }",
+      ".dmg-wb .dmg-task-error { color: var(--dmg-danger-text); }",
+      ".dmg-wb .dmg-icon-btn { color: var(--dmg-text-2); background: var(--dmg-surface); border-color: var(--dmg-line-strong); }",
+      ".dmg-wb .dmg-icon-btn:hover:not(:disabled) { color: var(--dmg-brand); background: var(--dmg-brand-soft); border-color: var(--dmg-brand-line); }",
+      ".dmg-wb .dmg-icon-btn.danger:hover:not(:disabled) { color: var(--dmg-danger-text); background: var(--dmg-danger-soft); border-color: var(--dmg-danger-line); }",
+      ".dmg-wb .dmg-folder-action { color: var(--dmg-text-3); }",
+      ".dmg-wb .dmg-folder-action:hover { color: var(--dmg-brand); background: var(--dmg-brand-soft); }",
+      ".dmg-wb .dmg-folder-action.danger:hover { color: var(--dmg-danger-text); background: var(--dmg-danger-soft); }",
+      ".dmg-wb .dmg-input, .dmg-wb .dmg-select, .dmg-wb .dmg-textarea, .dmg-wb .dmg-folder-select, .dmg-wb .dmg-folder-input, .dmg-wb .dmg-side-input { background: var(--dmg-surface); color: var(--dmg-text); border-color: var(--dmg-line-strong); }",
+      ".dmg-wb .dmg-card-folder .dmg-folder-select { background: var(--dmg-hover); color: var(--dmg-text-2); }",
+      ".dmg-wb input::placeholder, .dmg-wb textarea::placeholder, .dmg-settings-input::placeholder { color: var(--dmg-text-3); opacity: 1; }",
+      ".dmg-wb .dmg-wb-sub, .dmg-wb .dmg-wb-dir, .dmg-wb .dmg-field > span, .dmg-wb .dmg-muted, .dmg-wb .dmg-slot-label, .dmg-wb .dmg-task-meta, .dmg-wb .dmg-asset-meta, .dmg-wb .dmg-empty, .dmg-wb .dmg-result-prompt, .dmg-wb .dmg-lib-desc, .dmg-wb .dmg-lib-result, .dmg-wb .dmg-tasks-sub, .dmg-wb .dmg-recycle-desc, .dmg-wb .dmg-recycle-hint, .dmg-wb .dmg-trash-meta, .dmg-wb .dmg-trash-when, .dmg-wb .dmg-recycle-empty p, .dmg-wb .dmg-card-folder-label { color: var(--dmg-text-2); }",
+      ".dmg-wb .dmg-asset-time, .dmg-wb .dmg-trash-when { opacity: 1; }",
+      ".dmg-wb .dmg-eyebrow, .dmg-wb .dmg-dir-label, .dmg-wb .dmg-side-note, .dmg-wb .dmg-side-label, .dmg-modal-panel .dmg-detail-key { color: var(--dmg-text-3); }",
+      ".dmg-settings-input:focus { border-color: var(--dmg-brand); box-shadow: 0 0 0 3px var(--dmg-brand-soft); }",
+      ".dmg-settings-reset { color: var(--dmg-brand); }",
+      ".dmg-settings-error { color: var(--dmg-danger-text); background: var(--dmg-danger-soft); border-color: var(--dmg-danger-line); }",
+      ".dmg-modal-panel .dmg-icon-btn:hover:not(:disabled) { color: var(--dmg-brand); background: var(--dmg-brand-soft); }",
+      "/* ---- in-app confirmation dialog ---- */",
+      ".dmg-confirm-modal { z-index: 70; background: rgba(6,8,14,.62); backdrop-filter: blur(4px); }",
+      ".dmg-confirm-panel { width: min(430px, 100%); max-height: none; overflow: visible; padding: 20px 20px 16px; border-radius: 16px; background: var(--dmg-surface); color: var(--dmg-text); border: 1px solid var(--dmg-line-strong); box-shadow: 0 24px 64px rgba(0,0,0,.34), 0 2px 8px rgba(0,0,0,.08); display: flex; flex-direction: column; gap: 18px; }",
+      ".dmg-confirm-head { display: flex; align-items: flex-start; gap: 12px; }",
+      ".dmg-confirm-icon { width: 38px; height: 38px; flex-shrink: 0; display: grid; place-items: center; border-radius: 12px; background: var(--dmg-brand-soft); color: var(--dmg-brand); }",
+      ".dmg-confirm-icon[data-tone='danger'] { background: var(--dmg-danger-soft); color: var(--dmg-danger-text); }",
+      ".dmg-confirm-copy { min-width: 0; padding-top: 1px; }",
+      ".dmg-confirm-title { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; }",
+      ".dmg-confirm-desc { margin: 5px 0 0; font-size: 13px; line-height: 1.65; color: var(--dmg-text-2); word-break: break-word; }",
+      ".dmg-confirm-detail { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: var(--dmg-text-3); word-break: break-word; }",
+      ".dmg-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }",
+      ".dmg-confirm-btn { min-width: 82px; height: 34px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--dmg-line-strong); background: transparent; color: var(--dmg-text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }",
+      ".dmg-confirm-btn:hover { background: var(--dmg-hover); }",
+      ".dmg-confirm-btn.primary { background: var(--dmg-accent-bg); border-color: var(--dmg-accent-bg); color: var(--dmg-on-accent); }",
+      ".dmg-confirm-btn.primary:hover { background: var(--dmg-accent-bg-hover); border-color: var(--dmg-accent-bg-hover); }",
+      ".dmg-confirm-btn.danger { background: #b42318; border-color: #b42318; color: #fff; }",
+      ".dmg-confirm-btn.danger:hover { background: #961a12; border-color: #961a12; }",
+      ".dmg-confirm-btn:focus-visible, .dmg-confirm-modal button:focus-visible { outline: 2px solid var(--dmg-brand); outline-offset: 2px; }",
     ].join("\n");
 
     var CSS = [
@@ -1376,74 +1658,133 @@ window.__ModuleLoader__.load({
       if (asset.model) parts.push(asset.model);
       if (isVideo) {
         if (asset.resolution) parts.push(asset.resolution);
-        if (asset.duration) parts.push(asset.duration + "s");
         if (asset.ratio) parts.push(asset.ratio);
       } else if (asset.size) {
         parts.push(asset.size);
       }
       if (asset.cost) parts.push("约 ¥" + Number(asset.cost).toFixed(2));
-      if (asset.archived === true) parts.push("已归档");
       var folderOptions = [React.createElement("option", { key: "", value: "" }, "未分类")].concat(
         (Array.isArray(props.folders) ? props.folders : []).map(function (folder) {
           return React.createElement("option", { key: folder.id, value: folder.id }, folder.name);
         }),
       );
+      function closeCardMenu(event) {
+        var node = event.currentTarget;
+        while (node && node.tagName !== "DETAILS") node = node.parentElement;
+        if (node) node.open = false;
+      }
+      var primaryActions = [];
+      if (!isVideo) {
+        primaryActions.push(
+          React.createElement("button", { key: "i2i", type: "button", className: "dmg-card-btn", onClick: function () { props.onUseImage(asset); } }, "图生图"),
+          React.createElement("button", { key: "i2v", type: "button", className: "dmg-card-btn", onClick: function () { props.onMakeVideo(asset); } }, "做成视频"),
+        );
+      } else {
+        primaryActions.push(
+          React.createElement("button", { key: "ref", type: "button", className: "dmg-card-btn", onClick: function () { props.onUseVideo(asset); } }, "参考此视频"),
+        );
+      }
+      primaryActions.push(
+        React.createElement("button", { key: "detail", type: "button", className: "dmg-card-link", onClick: function () { if (props.onDetail) props.onDetail(asset); } }, "详情"),
+      );
+      var mediaChildren = [
+        isVideo
+          ? React.createElement("video", { key: "media", src: asset.url, controls: true, preload: "metadata", playsInline: true })
+          : React.createElement(
+              "button",
+              {
+                key: "media",
+                type: "button",
+                className: "dmg-asset-open",
+                title: "点击放大预览",
+                onClick: function () { if (props.onPreview) props.onPreview(asset); },
+              },
+              React.createElement("img", { src: asset.url, alt: asset.prompt || asset.name || "图片", loading: "lazy" }),
+            ),
+        React.createElement("span", { key: "kind", className: "dmg-asset-badge" }, isVideo ? "视频" : "图片"),
+      ];
+      if (asset.archived === true) {
+        mediaChildren.push(React.createElement("span", { key: "archived", className: "dmg-asset-badge archived" }, "已归档"));
+      }
+      if (isVideo && asset.duration) {
+        mediaChildren.push(React.createElement("span", { key: "duration", className: "dmg-asset-duration" }, asset.duration + "s"));
+      }
       return React.createElement(
-        "div",
-        { className: "dmg-asset", "data-kind": asset.kind },
-        React.createElement(
-          "div",
-          { className: "dmg-asset-media" },
-          isVideo
-            ? React.createElement("video", { src: asset.url, controls: true, preload: "metadata", playsInline: true })
-            : React.createElement(
-                "button",
-                {
-                  type: "button",
-                  className: "dmg-asset-open",
-                  title: "点击放大预览",
-                  onClick: function () { if (props.onPreview) props.onPreview(asset); },
-                },
-                React.createElement("img", { src: asset.url, alt: asset.prompt || asset.name || "图片", loading: "lazy" }),
-              ),
-        ),
+        "article",
+        { className: "dmg-asset", "data-kind": asset.kind, "data-archived": asset.archived === true ? "1" : "0" },
+        React.createElement("div", { className: "dmg-asset-media" }, mediaChildren),
         React.createElement(
           "div",
           { className: "dmg-asset-body" },
           React.createElement("div", { className: "dmg-asset-prompt", title: asset.prompt || "" }, asset.prompt || "（无提示词）"),
-          React.createElement("div", { className: "dmg-asset-meta" }, parts.join(" · ")),
-          React.createElement("div", { className: "dmg-asset-time" }, shortTime(asset.createdAt)),
+          React.createElement("div", { className: "dmg-asset-meta", title: parts.join(" · ") }, parts.join(" · ") || "未记录生成参数"),
           React.createElement(
             "div",
-            { className: "dmg-row", style: { marginTop: "6px", gap: "6px" } },
-            React.createElement("span", { className: "dmg-muted" }, "文件夹"),
+            { className: "dmg-card-info" },
             React.createElement(
-              "select",
-              {
-                className: "dmg-folder-select",
-                value: asset.folderId || "",
-                title: "移动到文件夹",
-                onChange: function (event) { if (props.onMove) props.onMove(asset, event.target.value); },
-              },
-              folderOptions,
+              "label",
+              { className: "dmg-card-folder", title: "移动到文件夹" },
+              React.createElement("span", { className: "dmg-card-folder-label" }, "文件夹"),
+              React.createElement(
+                "select",
+                {
+                  className: "dmg-folder-select",
+                  value: asset.folderId || "",
+                  "aria-label": "移动到文件夹",
+                  onChange: function (event) { if (props.onMove) props.onMove(asset, event.target.value); },
+                },
+                folderOptions,
+              ),
             ),
+            React.createElement("span", { className: "dmg-asset-time" }, shortTime(asset.createdAt)),
           ),
           React.createElement(
             "div",
             { className: "dmg-asset-actions" },
-            !isVideo
-              ? React.createElement("button", { type: "button", className: "dmg-link", onClick: function () { props.onUseImage(asset); } }, "图生图")
-              : null,
-            !isVideo
-              ? React.createElement("button", { type: "button", className: "dmg-link", onClick: function () { props.onMakeVideo(asset); } }, "做成视频")
-              : null,
-            isVideo
-              ? React.createElement("button", { type: "button", className: "dmg-link", onClick: function () { props.onUseVideo(asset); } }, "参考此视频")
-              : null,
-            React.createElement("button", { type: "button", className: "dmg-link", onClick: function () { if (props.onDetail) props.onDetail(asset); } }, "详情"),
-            React.createElement("button", { type: "button", className: "dmg-link", onClick: function () { props.onArchive(asset, asset.archived !== true); } }, asset.archived === true ? "恢复" : "归档"),
-            React.createElement("button", { type: "button", className: "dmg-link", onClick: function () { props.onReveal(asset); } }, "打开位置"),
-            React.createElement("button", { type: "button", className: "dmg-link danger", onClick: function () { props.onDelete(asset); } }, "删除"),
+            primaryActions,
+            React.createElement(
+              "details",
+              { className: "dmg-more" },
+              React.createElement("summary", { className: "dmg-card-link" }, "更多"),
+              React.createElement(
+                "div",
+                { className: "dmg-more-menu" },
+                React.createElement(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: function (event) {
+                      closeCardMenu(event);
+                      props.onArchive(asset, asset.archived !== true);
+                    },
+                  },
+                  asset.archived === true ? "移出归档" : "归档",
+                ),
+                React.createElement(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: function (event) {
+                      closeCardMenu(event);
+                      props.onReveal(asset);
+                    },
+                  },
+                  "打开位置",
+                ),
+                React.createElement(
+                  "button",
+                  {
+                    type: "button",
+                    className: "danger",
+                    onClick: function (event) {
+                      closeCardMenu(event);
+                      props.onDelete(asset);
+                    },
+                  },
+                  "删除",
+                ),
+              ),
+            ),
           ),
         ),
       );
@@ -1497,6 +1838,282 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function RecycleAssetCard(props) {
+      var asset = props.asset;
+      var isVideo = asset.kind === "video";
+      var parts = [];
+      if (asset.mode) parts.push(mediaModeText(asset.mode));
+      if (asset.model) parts.push(asset.model);
+      if (isVideo) {
+        if (asset.resolution) parts.push(asset.resolution);
+        if (asset.duration) parts.push(asset.duration + "s");
+        if (asset.ratio) parts.push(asset.ratio);
+      } else if (asset.size) {
+        parts.push(asset.size);
+      }
+      return React.createElement(
+        "article",
+        { className: "dmg-trash-card", "data-kind": asset.kind },
+        React.createElement(
+          "div",
+          { className: "dmg-trash-thumb" },
+          isVideo
+            ? React.createElement("video", { src: asset.url, controls: true, preload: "metadata", playsInline: true })
+            : React.createElement("img", { src: asset.url, alt: asset.prompt || asset.name || "素材", loading: "lazy" }),
+          React.createElement("span", { className: "dmg-asset-badge" }, isVideo ? "视频" : "图片"),
+          asset.archived === true ? React.createElement("span", { className: "dmg-asset-badge archived" }, "原归档") : null,
+        ),
+        React.createElement(
+          "div",
+          { className: "dmg-trash-body" },
+          React.createElement("div", { className: "dmg-trash-prompt", title: asset.prompt || "" }, asset.prompt || "（无提示词）"),
+          React.createElement("div", { className: "dmg-trash-meta", title: parts.join(" · ") }, parts.join(" · ") || "未记录生成参数"),
+          React.createElement("div", { className: "dmg-trash-when" }, "删除于 " + shortTime(asset.deletedAt)),
+          React.createElement(
+            "div",
+            { className: "dmg-trash-actions" },
+            React.createElement(
+              "button",
+              {
+                type: "button",
+                className: "dmg-btn small primary",
+                disabled: props.busy,
+                onClick: function () { props.onRestore(asset); },
+              },
+              "恢复",
+            ),
+            React.createElement(
+              "button",
+              {
+                type: "button",
+                className: "dmg-btn small danger-ghost",
+                disabled: props.busy,
+                onClick: function () { props.onPurge(asset); },
+              },
+              "彻底删除",
+            ),
+          ),
+        ),
+      );
+    }
+
+    function RecycleBinView(props) {
+      var recycle = props.recycle || { assets: [], tasks: [], counts: { assets: 0, tasks: 0, total: 0 } };
+      var trashAssets = Array.isArray(recycle.assets) ? recycle.assets : [];
+      var trashTasks = Array.isArray(recycle.tasks) ? recycle.tasks : [];
+      var counts = recycle.counts || {};
+      var assetCount = typeof counts.assets === "number" ? counts.assets : trashAssets.length;
+      var taskCount = typeof counts.tasks === "number" ? counts.tasks : trashTasks.length;
+      var total = typeof counts.total === "number" ? counts.total : assetCount + taskCount;
+      var busy = props.busy !== "";
+      var emptyBlock = React.createElement(
+        "div",
+        { className: "dmg-recycle-empty" },
+        React.createElement(
+          "div",
+          { className: "dmg-recycle-empty-icon", "aria-hidden": "true" },
+          React.createElement(
+            "svg",
+            { viewBox: "0 0 24 24", width: "30", height: "30", fill: "none", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round" },
+            React.createElement("path", { d: "M4 7h16M9 7V4h6v3M6.5 7l.8 13h9.4l.8-13M10 11v5M14 11v5" }),
+          ),
+        ),
+        React.createElement("h3", null, "回收站是空的"),
+        React.createElement("p", null, "删除的素材和任务会先来到这里，归档的素材则在素材库的「归档箱」里。"),
+        React.createElement(
+          "button",
+          { type: "button", className: "dmg-btn", onClick: props.onGoLibrary },
+          "去素材库",
+        ),
+      );
+      var assetSection =
+        trashAssets.length === 0
+          ? null
+          : React.createElement(
+              "section",
+              { className: "dmg-recycle-section" },
+              React.createElement(
+                "div",
+                { className: "dmg-recycle-section-head" },
+                React.createElement("h3", null, "素材", React.createElement("span", { className: "dmg-recycle-count" }, String(assetCount))),
+                React.createElement("span", { className: "dmg-recycle-hint" }, "恢复后回到原文件夹；原已归档的素材回到归档箱"),
+              ),
+              React.createElement(
+                "div",
+                { className: "dmg-trash-grid" },
+                trashAssets.map(function (asset) {
+                  return React.createElement(RecycleAssetCard, {
+                    key: asset.id,
+                    asset: asset,
+                    busy: busy,
+                    onRestore: props.onRestoreAsset,
+                    onPurge: props.onPurgeAsset,
+                  });
+                }),
+              ),
+            );
+      var taskSection =
+        trashTasks.length === 0
+          ? null
+          : React.createElement(
+              "section",
+              { className: "dmg-recycle-section" },
+              React.createElement(
+                "div",
+                { className: "dmg-recycle-section-head" },
+                React.createElement("h3", null, "任务", React.createElement("span", { className: "dmg-recycle-count" }, String(taskCount))),
+                React.createElement("span", { className: "dmg-recycle-hint" }, "任务记录与成片分开管理，彻底删除记录不会删除已生成的素材"),
+              ),
+              React.createElement(
+                "div",
+                { className: "dmg-trash-tasks" },
+                trashTasks.map(function (task) {
+                  var active = isTaskActive(task.status);
+                  var params = task.params || {};
+                  var metaParts = [];
+                  if (task.model) metaParts.push(task.model);
+                  if (params.resolution) metaParts.push(params.resolution);
+                  if (params.duration) metaParts.push(params.duration + "s");
+                  if (params.ratio) metaParts.push(params.ratio);
+                  return React.createElement(
+                    "article",
+                    { key: task.id, className: "dmg-trash-task", "data-state": task.status },
+                    React.createElement(
+                      "div",
+                      { className: "dmg-trash-task-main" },
+                      React.createElement(
+                        "div",
+                        { className: "dmg-task-line" },
+                        React.createElement("span", { className: "dmg-status-chip", "data-state": task.status }, mediaStatusText(task.status)),
+                        React.createElement("span", { className: "dmg-task-mode" }, mediaModeText(task.mode)),
+                        metaParts.length > 0 ? React.createElement("span", { className: "dmg-task-meta" }, metaParts.join(" · ")) : null,
+                        React.createElement("span", { className: "dmg-trash-when" }, "删除于 " + shortTime(task.deletedAt)),
+                      ),
+                      React.createElement("div", { className: "dmg-trash-prompt" }, task.prompt || "（无提示词）"),
+                      task.error ? React.createElement("div", { className: "dmg-task-error" }, String(task.error)) : null,
+                      task.lastError && !task.error ? React.createElement("div", { className: "dmg-task-error" }, String(task.lastError)) : null,
+                      active
+                        ? React.createElement("div", { className: "dmg-trash-note" }, "任务仍在生成：已停止跟踪，恢复后会继续查询状态；上游可能仍在执行并计费。")
+                        : null,
+                    ),
+                    React.createElement(
+                      "div",
+                      { className: "dmg-trash-actions" },
+                      React.createElement(
+                        "button",
+                        {
+                          type: "button",
+                          className: "dmg-btn small primary",
+                          disabled: busy,
+                          onClick: function () { props.onRestoreTask(task); },
+                        },
+                        "恢复",
+                      ),
+                      React.createElement(
+                        "button",
+                        {
+                          type: "button",
+                          className: "dmg-btn small danger-ghost",
+                          disabled: busy,
+                          onClick: function () { props.onPurgeTask(task); },
+                        },
+                        "彻底删除",
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            );
+      return React.createElement(
+        "section",
+        { className: "dmg-recycle" },
+        React.createElement(
+          "div",
+          { className: "dmg-recycle-head" },
+          React.createElement(
+            "div",
+            null,
+            React.createElement("div", { className: "dmg-eyebrow" }, "RECYCLE BIN"),
+            React.createElement("h2", { className: "dmg-recycle-title" }, "回收站"),
+            React.createElement("p", { className: "dmg-recycle-desc" }, "删除的素材和任务会先来到这里。归档不在这里；恢复后素材会回到原来的文件夹和归档状态。"),
+          ),
+          React.createElement(
+            "div",
+            { className: "dmg-recycle-head-actions" },
+            React.createElement("span", { className: "dmg-recycle-total" }, String(total), " 件"),
+            React.createElement(
+              "button",
+              {
+                type: "button",
+                className: "dmg-btn danger-ghost",
+                disabled: total === 0 || busy,
+                onClick: props.onEmpty,
+              },
+              "清空回收站",
+            ),
+          ),
+        ),
+        total === 0 ? emptyBlock : React.createElement(React.Fragment, null, assetSection, taskSection),
+      );
+    }
+
+    function WorkbenchActionIcon(props) {
+      var kind = props && props.kind ? props.kind : "";
+      var children = [];
+      if (kind === "settings") {
+        children = [
+          React.createElement("path", {
+            key: "gear",
+            d: "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z",
+          }),
+          React.createElement("circle", { key: "gear-center", cx: "12", cy: "12", r: "3" }),
+        ];
+      } else if (kind === "edit") {
+        children = [
+          React.createElement("path", { key: "edit-1", d: "M12 20h9" }),
+          React.createElement("path", { key: "edit-2", d: "M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" }),
+        ];
+      } else if (kind === "trash") {
+        children = [
+          React.createElement("path", { key: "trash-1", d: "M3 6h18" }),
+          React.createElement("path", { key: "trash-2", d: "M8 6V4h8v2" }),
+          React.createElement("path", { key: "trash-3", d: "M19 6l-1 14H6L5 6" }),
+          React.createElement("path", { key: "trash-4", d: "M10 11v6" }),
+          React.createElement("path", { key: "trash-5", d: "M14 11v6" }),
+        ];
+      } else if (kind === "check") {
+        children = [React.createElement("path", { key: "check", d: "M20 6L9 17l-5-5" })];
+      } else if (kind === "alert") {
+        children = [
+          React.createElement("circle", { key: "alert-circle", cx: "12", cy: "12", r: "9" }),
+          React.createElement("path", { key: "alert-line", d: "M12 7.5v5.5" }),
+          React.createElement("path", { key: "alert-dot", d: "M12 16.5h.01" }),
+        ];
+      } else if (kind === "close") {
+        children = [
+          React.createElement("path", { key: "close-1", d: "M18 6L6 18" }),
+          React.createElement("path", { key: "close-2", d: "M6 6l12 12" }),
+        ];
+      }
+      return React.createElement(
+        "svg",
+        {
+          xmlns: "http://www.w3.org/2000/svg",
+          viewBox: "0 0 24 24",
+          width: props && typeof props.size === "number" ? props.size : 16,
+          height: props && typeof props.size === "number" ? props.size : 16,
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: "1.8",
+          strokeLinecap: "round",
+          strokeLinejoin: "round",
+          "aria-hidden": "true",
+          focusable: "false",
+        },
+        children,
+      );
+    }
+
     function WorkbenchPage() {
       var tabPair = React.useState("image");
       var tab = tabPair[0];
@@ -1540,6 +2157,21 @@ window.__ModuleLoader__.load({
       var editingNamePair = React.useState("");
       var editingName = editingNamePair[0];
       var setEditingName = editingNamePair[1];
+      var settingsOpenPair = React.useState(false);
+      var settingsOpen = settingsOpenPair[0];
+      var setSettingsOpen = settingsOpenPair[1];
+      var settingsDirPair = React.useState("");
+      var settingsDir = settingsDirPair[0];
+      var setSettingsDir = settingsDirPair[1];
+      var settingsSavingPair = React.useState(false);
+      var settingsSaving = settingsSavingPair[0];
+      var setSettingsSaving = settingsSavingPair[1];
+      var settingsErrorPair = React.useState("");
+      var settingsError = settingsErrorPair[0];
+      var setSettingsError = settingsErrorPair[1];
+      var confirmPair = React.useState(null);
+      var confirmDialog = confirmPair[0];
+      var setConfirmDialog = confirmPair[1];
       var lightboxPair = React.useState(null);
       var lightbox = lightboxPair[0];
       var setLightbox = lightboxPair[1];
@@ -1552,6 +2184,12 @@ window.__ModuleLoader__.load({
       var showArchivedPair = React.useState(false);
       var showArchived = showArchivedPair[0];
       var setShowArchived = showArchivedPair[1];
+      var recyclePair = React.useState({ assets: [], tasks: [], counts: { assets: 0, tasks: 0, total: 0 } });
+      var recycle = recyclePair[0];
+      var setRecycle = recyclePair[1];
+      var recycleBusyPair = React.useState("");
+      var recycleBusy = recycleBusyPair[0];
+      var setRecycleBusy = recycleBusyPair[1];
       var remoteModelsPair = React.useState([]);
       var remoteModels = remoteModelsPair[0];
       var setRemoteModels = remoteModelsPair[1];
@@ -1618,6 +2256,30 @@ window.__ModuleLoader__.load({
           });
       }
 
+      function reloadRecycle() {
+        return getJson(RECYCLE_BIN_PATH)
+          .then(function (body) {
+            if (body !== null && body !== undefined && body.ok === true) {
+              var trashAssets = Array.isArray(body.assets) ? body.assets : [];
+              var trashTasks = Array.isArray(body.tasks) ? body.tasks : [];
+              var counts = body.counts || {};
+              setRecycle({
+                assets: trashAssets,
+                tasks: trashTasks,
+                counts: {
+                  assets: typeof counts.assets === "number" ? counts.assets : trashAssets.length,
+                  tasks: typeof counts.tasks === "number" ? counts.tasks : trashTasks.length,
+                  total: typeof counts.total === "number" ? counts.total : trashAssets.length + trashTasks.length,
+                },
+              });
+            }
+            return body;
+          })
+          .catch(function () {
+            return null;
+          });
+      }
+
       function reloadRemoteModels() {
         return getJson(REMOTE_MODELS_PATH)
           .then(function (body) {
@@ -1646,11 +2308,16 @@ window.__ModuleLoader__.load({
           });
         reloadAssets();
         reloadTasks();
+        reloadRecycle();
         reloadRemoteModels();
         return function () {
           cancelled = true;
         };
       }, []);
+
+      React.useEffect(function () {
+        if (tab === "trash") reloadRecycle();
+      }, [tab]);
 
       React.useEffect(function () {
         var timer = setInterval(function () {
@@ -1873,28 +2540,209 @@ window.__ModuleLoader__.load({
           });
       }
 
-      function deleteAsset(asset) {
-        var confirmed = true;
-        try {
-          if (typeof window !== "undefined" && window !== null && typeof window.confirm === "function") {
-            confirmed = window.confirm("删除这个素材？本地文件也会一起删除，不能恢复。");
-          }
-        } catch (ignored) {
-          confirmed = true;
-        }
-        if (!confirmed) return;
-        postJson(ASSET_DELETE_PATH, { id: asset.id })
+      function askConfirm(options) {
+        var opts = options || {};
+        setConfirmDialog({
+          title: opts.title || "确认操作",
+          message: opts.message || "",
+          detail: opts.detail || "",
+          confirmLabel: opts.confirmLabel || "确定",
+          tone: opts.tone === "danger" ? "danger" : "primary",
+          icon: opts.icon || (opts.tone === "danger" ? "alert" : "trash"),
+          onConfirm: typeof opts.onConfirm === "function" ? opts.onConfirm : null,
+        });
+      }
+
+      function closeConfirmDialog() {
+        setConfirmDialog(null);
+      }
+
+      function acceptConfirmDialog() {
+        var dialog = confirmDialog;
+        setConfirmDialog(null);
+        if (dialog && typeof dialog.onConfirm === "function") dialog.onConfirm();
+      }
+
+      function runRecycleAction(key, path, payload, onSuccess, failureText) {
+        if (recycleBusy) return;
+        setRecycleBusy(key);
+        postJson(path, payload)
           .then(function (body) {
+            setRecycleBusy("");
             if (body !== null && body !== undefined && body.ok === true) {
-              setNotice({ ok: true, text: "已删除素材" });
-              reloadAssets();
+              onSuccess(body);
             } else {
-              setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "删除失败" });
+              setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || failureText });
             }
           })
           .catch(function () {
-            setNotice({ ok: false, text: "删除失败：无法连接到宿主" });
+            setRecycleBusy("");
+            setNotice({ ok: false, text: failureText + "：无法连接到宿主" });
           });
+      }
+
+      function deleteAsset(asset) {
+        if (!asset) return;
+        askConfirm({
+          title: "移入回收站？",
+          message: "这个素材会移入回收站，归档状态会保留。",
+          detail: "之后可以在回收站中恢复。",
+          confirmLabel: "移入回收站",
+          icon: "trash",
+          onConfirm: function () {
+            runRecycleAction(
+              "asset:" + asset.id,
+              ASSET_DELETE_PATH,
+              { id: asset.id },
+              function () {
+                setNotice({ ok: true, text: "已移入回收站" });
+                setLightbox(null);
+                reloadAssets();
+                reloadRecycle();
+              },
+              "删除失败",
+            );
+          },
+        });
+      }
+
+      function deleteTask(task) {
+        if (!task) return;
+        var active = isTaskActive(task.status);
+        askConfirm({
+          title: "移入回收站？",
+          message: active
+            ? "这个任务仍在生成。移入回收站后，工作台将停止跟踪它，稍后完成的结果不会自动保存。"
+            : "这条任务记录会移入回收站，对应的成片素材不受影响。",
+          detail: active ? "恢复后会继续查询任务状态。之后可以在回收站中恢复。" : "之后可以在回收站中恢复。",
+          confirmLabel: "移入回收站",
+          icon: "trash",
+          onConfirm: function () {
+            runRecycleAction(
+              "task:" + task.id,
+              TASK_DELETE_PATH,
+              { id: task.id },
+              function () {
+                setNotice({ ok: true, text: "任务已移入回收站" });
+                if (detail && detail.kind === "task" && detail.id === task.id) setDetail(null);
+                reloadTasks();
+                reloadRecycle();
+              },
+              "删除任务失败",
+            );
+          },
+        });
+      }
+
+      function restoreAssetFromTrash(asset) {
+        if (!asset) return;
+        runRecycleAction(
+          "restore-asset:" + asset.id,
+          ASSET_RESTORE_PATH,
+          { id: asset.id },
+          function () {
+            setNotice({ ok: true, text: asset.archived === true ? "素材已恢复到归档箱" : "素材已恢复" });
+            reloadRecycle();
+            reloadAssets();
+          },
+          "恢复素材失败",
+        );
+      }
+
+      function purgeAsset(asset) {
+        if (!asset) return;
+        askConfirm({
+          title: "彻底删除素材？",
+          message: "这个素材及其本地文件会被永久删除，无法恢复。",
+          detail: "如果只是不想在素材库中看到它，可以改为移入回收站。",
+          confirmLabel: "彻底删除",
+          tone: "danger",
+          icon: "alert",
+          onConfirm: function () {
+            runRecycleAction(
+              "purge-asset:" + asset.id,
+              ASSET_PURGE_PATH,
+              { id: asset.id },
+              function () {
+                setNotice({ ok: true, text: "素材已彻底删除" });
+                reloadRecycle();
+                reloadAssets();
+              },
+              "彻底删除素材失败",
+            );
+          },
+        });
+      }
+
+      function restoreTaskFromTrash(task) {
+        if (!task) return;
+        runRecycleAction(
+          "restore-task:" + task.id,
+          TASK_RESTORE_PATH,
+          { id: task.id },
+          function () {
+            setNotice({ ok: true, text: "任务已恢复" });
+            reloadRecycle();
+            reloadTasks();
+          },
+          "恢复任务失败",
+        );
+      }
+
+      function purgeTask(task) {
+        if (!task) return;
+        var active = isTaskActive(task.status);
+        askConfirm({
+          title: "彻底删除任务记录？",
+          message: active
+            ? "这条任务可能仍在上游生成并计费，删除后结果不会保存。"
+            : "这条任务记录会被永久删除，对应的成片素材不受影响。",
+          detail: "此操作无法恢复。",
+          confirmLabel: "彻底删除",
+          tone: "danger",
+          icon: "alert",
+          onConfirm: function () {
+            runRecycleAction(
+              "purge-task:" + task.id,
+              TASK_PURGE_PATH,
+              { id: task.id },
+              function () {
+                setNotice({ ok: true, text: "任务已彻底删除" });
+                reloadRecycle();
+              },
+              "彻底删除任务失败",
+            );
+          },
+        });
+      }
+
+      function emptyRecycleBin() {
+        var activeCount = 0;
+        for (var i = 0; i < recycle.tasks.length; i += 1) {
+          if (recycle.tasks[i] && isTaskActive(recycle.tasks[i].status)) activeCount += 1;
+        }
+        askConfirm({
+          title: "清空回收站？",
+          message: recycle.counts.assets + " 个素材和 " + recycle.counts.tasks + " 条任务将被永久删除，素材的本地文件也会一起删除。",
+          detail: (activeCount > 0 ? "其中 " + activeCount + " 条任务可能仍在上游生成并计费。" : "") + "此操作无法恢复。",
+          confirmLabel: "清空回收站",
+          tone: "danger",
+          icon: "alert",
+          onConfirm: function () {
+            runRecycleAction(
+              "empty",
+              RECYCLE_BIN_EMPTY_PATH,
+              {},
+              function () {
+                setNotice({ ok: true, text: "回收站已清空" });
+                reloadRecycle();
+                reloadTasks();
+                reloadAssets();
+              },
+              "清空回收站失败",
+            );
+          },
+        });
       }
 
       function lightboxList() {
@@ -2012,31 +2860,77 @@ window.__ModuleLoader__.load({
       }
 
       function deleteFolder(folder) {
-        var confirmed = true;
-        try {
-          if (typeof window !== "undefined" && window !== null && typeof window.confirm === "function") {
-            confirmed = window.confirm("删除文件夹「" + (folder.name || "") + "」？里面的素材会回到「未分类」，文件不会被删除。");
-          }
-        } catch (ignored) {
-          confirmed = true;
+        if (!folder) return;
+        askConfirm({
+          title: "删除文件夹？",
+          message: "文件夹「" + (folder.name || "") + "」将被删除，里面的素材会回到「未分类」，文件不会被删除。",
+          detail: "此操作无法恢复。",
+          confirmLabel: "删除文件夹",
+          tone: "danger",
+          icon: "alert",
+          onConfirm: function () {
+            postJson(FOLDERS_PATH, { action: "delete", id: folder.id })
+              .then(function (body) {
+                if (body !== null && body !== undefined && body.ok === true) {
+                  if (folderFilter === folder.id) setFolderFilter("all");
+                  if (editingFolder === folder.id) {
+                    setEditingFolder(null);
+                    setEditingName("");
+                  }
+                  setNotice({ ok: true, text: "已删除文件夹「" + (folder.name || "") + "」，素材已回到未分类" });
+                  reloadAssets();
+                } else {
+                  setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "删除文件夹失败" });
+                }
+              })
+              .catch(function () {
+                setNotice({ ok: false, text: "删除文件夹失败：无法连接到宿主" });
+              });
+          },
+        });
+      }
+
+      function openSettings() {
+        setSettingsDir(config !== null && config !== undefined && typeof config.outputDir === "string" ? config.outputDir : "");
+        setSettingsError("");
+        setSettingsOpen(true);
+      }
+
+      function closeSettings() {
+        if (settingsSaving) return;
+        setSettingsOpen(false);
+        setSettingsError("");
+      }
+
+      function saveSettings() {
+        if (settingsSaving) return;
+        if (config === null || config === undefined) {
+          setSettingsError("配置尚未加载完成，请稍后再试");
+          return;
         }
-        if (!confirmed) return;
-        postJson(FOLDERS_PATH, { action: "delete", id: folder.id })
+        var value = String(settingsDir || "").trim();
+        var nextConfig = Object.assign({}, config, { outputDir: value });
+        setSettingsSaving(true);
+        setSettingsError("");
+        postJson(CONFIG_PATH, { config: nextConfig })
           .then(function (body) {
-            if (body !== null && body !== undefined && body.ok === true) {
-              if (folderFilter === folder.id) setFolderFilter("all");
-              if (editingFolder === folder.id) {
-                setEditingFolder(null);
-                setEditingName("");
-              }
-              setNotice({ ok: true, text: "已删除文件夹「" + (folder.name || "") + "」，素材已回到未分类" });
+            if (body !== null && body !== undefined && body.ok === true && body.config) {
+              setConfig(body.config);
+              setSettingsOpen(false);
+              setSettingsSaving(false);
+              setNotice({
+                ok: true,
+                text: value === "" ? "已恢复默认输出目录，后续素材会保存到默认位置" : "输出目录已更新，后续生成的素材会保存到新位置",
+              });
               reloadAssets();
-            } else {
-              setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "删除文件夹失败" });
+              return;
             }
+            setSettingsSaving(false);
+            setSettingsError((body !== null && body !== undefined && body.error) || "保存失败，请稍后重试");
           })
           .catch(function () {
-            setNotice({ ok: false, text: "删除文件夹失败：无法连接到宿主" });
+            setSettingsSaving(false);
+            setSettingsError("保存失败：无法连接到宿主");
           });
       }
 
@@ -2070,7 +2964,7 @@ window.__ModuleLoader__.load({
             if (body !== null && body !== undefined && body.ok === true) {
               setNotice({
                 ok: true,
-                text: flag ? "已归档，可在「归档箱」里找回或恢复" : "已恢复到素材库",
+                text: flag ? "已归档，可在「归档箱」里找回或移出归档" : "已移出归档，回到素材库",
               });
               if (lightbox === asset.id) setLightbox(null);
               reloadAssets();
@@ -2247,16 +3141,23 @@ window.__ModuleLoader__.load({
         if (folder.id === folderFilter) selectedFolder = folder;
       });
 
-      function tabButton(id, text) {
+      function tabButton(id, text, count, tone) {
         return React.createElement(
           "button",
           {
             type: "button",
             className: "dmg-wb-tab",
             "data-on": tab === id ? "1" : "0",
-            onClick: function () { setTab(id); },
+            onClick: function () {
+              setTab(id);
+              if (id === "trash") reloadRecycle();
+              if (id === "library") reloadAssets();
+            },
           },
-          text,
+          React.createElement("span", { className: "dmg-wb-tab-label" }, text),
+          typeof count === "number" && count > 0
+            ? React.createElement("span", { className: "dmg-wb-tab-count", "data-tone": tone || "default" }, String(count))
+            : null,
         );
       }
 
@@ -2290,24 +3191,56 @@ window.__ModuleLoader__.load({
         { className: "dmg-wb-head" },
         React.createElement(
           "div",
-          null,
-          React.createElement("h1", { className: "dmg-wb-title" }, "媒体工作台"),
-          React.createElement("p", { className: "dmg-wb-sub" }, "文生图 · 图生图 · 文生视频 · 图生视频 · 视频生视频。生成的作品统一收在素材库里，也可以把素材直接当作下一次的参考。"),
+          { className: "dmg-wb-brand" },
+          React.createElement("div", { className: "dmg-brand-mark", "aria-hidden": "true" }, "M"),
+          React.createElement(
+            "div",
+            null,
+            React.createElement("div", { className: "dmg-eyebrow" }, "MEDIA WORKBENCH"),
+            React.createElement("h1", { className: "dmg-wb-title" }, "媒体工作台"),
+            React.createElement("p", { className: "dmg-wb-sub" }, "生成、整理、复用图片与视频素材 · 文生图 / 图生图 / 文生视频 / 图生视频 / 视频生视频"),
+          ),
         ),
         React.createElement(
           "div",
           { className: "dmg-wb-dirbox" },
-          React.createElement("div", { className: "dmg-wb-dir", title: dirs !== null && dirs !== undefined ? dirs.outputDir || "" : "" }, dirs !== null && dirs !== undefined ? dirs.outputDir || "" : "…"),
-          React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { revealTarget({ dir: true }); } }, "打开输出目录"),
+          React.createElement(
+            "div",
+            { className: "dmg-dir-text" },
+            React.createElement("span", { className: "dmg-dir-label" }, "输出目录"),
+            React.createElement(
+              "div",
+              { className: "dmg-wb-dir", title: dirs !== null && dirs !== undefined ? dirs.outputDir || "" : "" },
+              dirs !== null && dirs !== undefined ? dirs.outputDir || "" : "…",
+            ),
+          ),
+          React.createElement(
+            "div",
+            { className: "dmg-dir-actions" },
+            React.createElement("button", { type: "button", className: "dmg-btn small dmg-dir-open", onClick: function () { revealTarget({ dir: true }); } }, "打开目录"),
+            React.createElement(
+              "button",
+              {
+                type: "button",
+                className: "dmg-icon-btn dmg-dir-settings",
+                title: "输出目录设置",
+                "aria-label": "打开输出目录设置",
+                onClick: openSettings,
+              },
+              React.createElement(WorkbenchActionIcon, { kind: "settings", size: 16 }),
+            ),
+          ),
         ),
       );
 
+      var activeLibraryCount = assets.length - archivedCount;
       var tabs = React.createElement(
         "nav",
-        { className: "dmg-wb-tabs" },
+        { className: "dmg-wb-tabs", "aria-label": "媒体工作台分区" },
         tabButton("image", "生图"),
-        tabButton("video", activeTasks.length > 0 ? "生视频 · " + activeTasks.length : "生视频"),
-        tabButton("library", assets.length - archivedCount > 0 ? "素材库 " + (assets.length - archivedCount) : "素材库"),
+        tabButton("video", "生视频", activeTasks.length, "live"),
+        tabButton("library", "素材库", activeLibraryCount),
+        tabButton("trash", "回收站", recycle.counts.total, "trash"),
       );
 
       var noticeEl =
@@ -2739,7 +3672,12 @@ window.__ModuleLoader__.load({
           : React.createElement(
               "section",
               { className: "dmg-tasks" },
-              React.createElement("div", { className: "dmg-section-title" }, "视频任务"),
+              React.createElement(
+                "div",
+                { className: "dmg-tasks-head" },
+                React.createElement("div", null, React.createElement("div", { className: "dmg-section-title" }, "视频任务"), React.createElement("div", { className: "dmg-tasks-sub" }, "任务记录与成片分开管理，删除记录不会删除已生成的素材")),
+                React.createElement("span", { className: "dmg-tasks-count" }, String(tasks.length)),
+              ),
               tasks.slice(0, 12).map(function (task) {
                 var active = task && isTaskActive(task.status);
                 var canCancel = active && !task.cancelUnsupported;
@@ -2776,176 +3714,299 @@ window.__ModuleLoader__.load({
                     active && task.cancelUnsupported
                       ? React.createElement("span", { className: "dmg-muted" }, "该模型不支持取消")
                       : null,
+                    React.createElement(
+                      "button",
+                      {
+                        type: "button",
+                        className: "dmg-btn ghost danger-text",
+                        disabled: recycleBusy === "task:" + task.id,
+                        onClick: function () { deleteTask(task); },
+                      },
+                      "删除",
+                    ),
                   ),
                 );
               }),
             );
 
       /* ---------- library panel ---------- */
+      var activeImageCount = activeAssets.filter(function (asset) { return asset.kind !== "video"; }).length;
+      var activeVideoCount = activeAssets.length - activeImageCount;
       var filterChips = [
-        ["all", "全部 " + activeAssets.length],
-        ["image", "图片 " + imageCount],
-        ["video", "视频 " + videoCount],
+        ["all", "全部", activeAssets.length],
+        ["image", "图片", activeImageCount],
+        ["video", "视频", activeVideoCount],
       ].map(function (pair) {
         return React.createElement(
           "button",
           {
             key: pair[0],
             type: "button",
-            className: "dmg-chip",
+            className: "dmg-chip dmg-kind-chip",
             "data-on": filter === pair[0] ? "1" : "0",
             onClick: function () { setFilter(pair[0]); },
           },
           pair[1],
+          React.createElement("span", { className: "dmg-chip-count" }, String(pair[2])),
         );
       });
 
-      var folderChips = [
-        React.createElement(
+      function folderItem(key, name, count) {
+        return React.createElement(
           "button",
-          { key: "all", type: "button", className: "dmg-folder-chip", "data-on": folderFilter === "all" ? "1" : "0", onClick: function () { setFolderFilter("all"); } },
-          "全部 " + activeAssets.length,
-        ),
-        React.createElement(
-          "button",
-          { key: "none", type: "button", className: "dmg-folder-chip", "data-on": folderFilter === "none" ? "1" : "0", onClick: function () { setFolderFilter("none"); } },
-          "未分类 " + (folderCounts[""] || 0),
-        ),
+          {
+            key: key,
+            type: "button",
+            className: "dmg-folder-item",
+            "data-on": folderFilter === key ? "1" : "0",
+            onClick: function () { setFolderFilter(key); },
+          },
+          React.createElement("span", { className: "dmg-folder-name", title: name }, name),
+          React.createElement("span", { className: "dmg-folder-count" }, String(count)),
+        );
+      }
+
+      var folderItems = [
+        folderItem("all", "全部素材", activeAssets.length),
+        folderItem("none", "未分类", folderCounts[""] || 0),
       ].concat(
         folders.map(function (folder) {
-          return React.createElement(
-            "button",
-            {
-              key: folder.id,
-              type: "button",
-              className: "dmg-folder-chip",
-              "data-on": folderFilter === folder.id ? "1" : "0",
-              onClick: function () { setFolderFilter(folder.id); },
-            },
-            folder.name + " " + (folderCounts[folder.id] || 0),
-          );
+          return folderItem(folder.id, folder.name, folderCounts[folder.id] || 0);
         }),
       );
 
-      var folderBar = React.createElement(
+      var folderCreate = React.createElement(
         "div",
-        { className: "dmg-folder-bar" },
+        { className: "dmg-folder-create" },
+        React.createElement("div", { className: "dmg-side-label" }, "新建文件夹"),
         React.createElement(
           "div",
-          { className: "dmg-folders" },
-          React.createElement("span", { className: "dmg-muted" }, "文件夹："),
-          folderChips,
-        ),
-        React.createElement(
-          "div",
-          { className: "dmg-row", style: { marginTop: "8px" } },
+          { className: "dmg-folder-create-row" },
           React.createElement("input", {
-            className: "dmg-folder-input",
+            className: "dmg-folder-input dmg-side-input",
             value: folderName,
-            placeholder: "新文件夹名称",
+            placeholder: "文件夹名称",
+            "aria-label": "新文件夹名称",
             onChange: function (event) { setFolderName(event.target.value); },
             onKeyDown: function (event) { if (event.key === "Enter") createFolder(); },
           }),
-          React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: createFolder }, "新建文件夹"),
-          selectedFolder !== null && (editingFolder === null || editingFolder === undefined)
-            ? React.createElement(
-                "button",
-                {
-                  type: "button",
-                  className: "dmg-btn ghost",
-                  onClick: function () { setEditingFolder(selectedFolder.id); setEditingName(selectedFolder.name); },
-                },
-                "重命名当前文件夹",
-              )
-            : null,
-          selectedFolder !== null && (editingFolder === null || editingFolder === undefined)
-            ? React.createElement(
-                "button",
-                { type: "button", className: "dmg-btn ghost", onClick: function () { deleteFolder(selectedFolder); } },
-                "删除当前文件夹",
-              )
-            : null,
+          React.createElement("button", { type: "button", className: "dmg-btn small", onClick: createFolder }, "添加"),
         ),
-        editingFolder !== null && editingFolder !== undefined
-          ? React.createElement(
-              "div",
-              { className: "dmg-row", style: { marginTop: "8px" } },
-              React.createElement("input", {
-                className: "dmg-folder-input",
-                value: editingName,
-                placeholder: "文件夹名称",
-                onChange: function (event) { setEditingName(event.target.value); },
-                onKeyDown: function (event) { if (event.key === "Enter") commitRenameFolder(); },
-              }),
-              React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: commitRenameFolder }, "保存名称"),
-              React.createElement(
-                "button",
-                {
-                  type: "button",
-                  className: "dmg-btn ghost",
-                  onClick: function () { setEditingFolder(null); setEditingName(""); },
-                },
-                "取消",
-              ),
-            )
-          : null,
       );
 
-      var libraryPanel = React.createElement(
-        "section",
-        { className: "dmg-panel" },
-        folderBar,
+      var folderManage =
+        selectedFolder === null
+          ? null
+          : React.createElement(
+              "div",
+              { className: "dmg-folder-manage" },
+              React.createElement("div", { className: "dmg-side-label" }, "当前文件夹"),
+              editingFolder !== null && editingFolder !== undefined
+                ? React.createElement(
+                    "div",
+                    { className: "dmg-folder-edit" },
+                    React.createElement("input", {
+                      className: "dmg-folder-input dmg-side-input",
+                      value: editingName,
+                      placeholder: "文件夹名称",
+                      "aria-label": "重命名文件夹",
+                      autoFocus: true,
+                      onChange: function (event) { setEditingName(event.target.value); },
+                      onKeyDown: function (event) {
+                        if (event.key === "Enter") commitRenameFolder();
+                        if (event.key === "Escape") { setEditingFolder(null); setEditingName(""); }
+                      },
+                    }),
+                    React.createElement(
+                      "button",
+                      {
+                        type: "button",
+                        className: "dmg-icon-btn dmg-icon-confirm",
+                        title: "保存重命名",
+                        "aria-label": "保存重命名",
+                        onClick: commitRenameFolder,
+                      },
+                      React.createElement(WorkbenchActionIcon, { kind: "check", size: 14 }),
+                    ),
+                    React.createElement(
+                      "button",
+                      {
+                        type: "button",
+                        className: "dmg-icon-btn",
+                        title: "取消重命名",
+                        "aria-label": "取消重命名",
+                        onClick: function () { setEditingFolder(null); setEditingName(""); },
+                      },
+                      React.createElement(WorkbenchActionIcon, { kind: "close", size: 14 }),
+                    ),
+                  )
+                : React.createElement(
+                    "div",
+                    { className: "dmg-folder-current-row" },
+                    React.createElement("span", { className: "dmg-folder-current-dot", "aria-hidden": "true" }),
+                    React.createElement("div", { className: "dmg-folder-current", title: selectedFolder.name }, selectedFolder.name),
+                    React.createElement(
+                      "div",
+                      { className: "dmg-folder-manage-actions" },
+                      React.createElement(
+                        "button",
+                        {
+                          type: "button",
+                          className: "dmg-folder-action",
+                          title: "重命名文件夹",
+                          "aria-label": "重命名文件夹「" + selectedFolder.name + "」",
+                          onClick: function () { setEditingFolder(selectedFolder.id); setEditingName(selectedFolder.name); },
+                        },
+                        React.createElement(WorkbenchActionIcon, { kind: "edit", size: 14 }),
+                      ),
+                      React.createElement(
+                        "button",
+                        {
+                          type: "button",
+                          className: "dmg-folder-action danger",
+                          title: "删除文件夹",
+                          "aria-label": "删除文件夹「" + selectedFolder.name + "」",
+                          onClick: function () { deleteFolder(selectedFolder); },
+                        },
+                        React.createElement(WorkbenchActionIcon, { kind: "trash", size: 14 }),
+                      ),
+                    ),
+                  ),
+            );
+
+      var folderSidebar = React.createElement(
+        "aside",
+        { className: "dmg-lib-side" },
         React.createElement(
           "div",
-          { className: "dmg-lib-head" },
-          React.createElement("div", { className: "dmg-modes" }, filterChips),
-          React.createElement(
-            "div",
-            { className: "dmg-lib-actions" },
-            React.createElement(
+          { className: "dmg-side-head" },
+          React.createElement("span", { className: "dmg-side-title" }, "文件夹"),
+          React.createElement("span", { className: "dmg-side-note" }, "整理素材"),
+        ),
+        React.createElement("div", { className: "dmg-folder-list" }, folderItems),
+        folderCreate,
+        folderManage,
+      );
+
+      var libraryTitle = showArchived ? "归档箱" : selectedFolder !== null ? selectedFolder.name : "全部素材";
+      var librarySubtitle = showArchived
+        ? "归档的素材仍在素材库中，只是从默认视图中收起；可随时移出归档，也可以删除到回收站。"
+        : selectedFolder !== null
+          ? "当前文件夹中的素材。归档与删除会分别进入归档箱和回收站，原文件夹信息会保留。"
+          : "所有未归档的素材。按类型或文件夹筛选，快速找到下一次生成的参考。";
+      var emptyTitle = showArchived ? "归档箱里还没有素材" : assets.length === 0 ? "素材库还是空的" : "这个筛选下还没有素材";
+      var emptyText = showArchived
+        ? "在素材卡片的「更多」菜单里选择「归档」，素材就会收进这里。"
+        : assets.length === 0
+          ? "去「生图」或「生视频」生成第一件作品，也可以把已有素材当作下一次的参考。"
+          : "可以换一个文件夹或类型看看。";
+      var emptyAction = showArchived
+        ? React.createElement("button", { type: "button", className: "dmg-btn small", onClick: toggleArchiveView }, "去素材库")
+        : assets.length === 0
+          ? React.createElement(
+              React.Fragment,
+              null,
+              React.createElement("button", { type: "button", className: "dmg-btn small primary", onClick: function () { setTab("image"); } }, "去生图"),
+              React.createElement("button", { type: "button", className: "dmg-btn small", onClick: function () { setTab("video"); } }, "去生视频"),
+            )
+          : React.createElement(
               "button",
               {
                 type: "button",
-                className: "dmg-btn ghost",
-                "data-on": showArchived ? "1" : "0",
-                title: showArchived ? "返回正常素材库" : "查看已归档的素材，可恢复或彻底删除",
-                onClick: toggleArchiveView,
+                className: "dmg-btn small",
+                onClick: function () { setFilter("all"); setFolderFilter("all"); },
               },
-              showArchived ? "← 返回素材库" : "归档箱 " + archivedCount,
+              "清除筛选",
+            );
+
+      var libraryPanel = React.createElement(
+        "section",
+        { className: "dmg-library" },
+        folderSidebar,
+        React.createElement(
+          "div",
+          { className: "dmg-library-main" },
+          React.createElement(
+            "div",
+            { className: "dmg-lib-head" },
+            React.createElement(
+              "div",
+              { className: "dmg-lib-title-wrap" },
+              React.createElement("div", { className: "dmg-eyebrow" }, "LIBRARY"),
+              React.createElement("h2", { className: "dmg-lib-title" }, libraryTitle, React.createElement("span", { className: "dmg-lib-total" }, String(activeAssets.length), " 件")),
+              React.createElement("p", { className: "dmg-lib-desc" }, librarySubtitle),
             ),
-            React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { reloadAssets(); } }, "刷新"),
+            React.createElement(
+              "div",
+              { className: "dmg-lib-actions" },
+              React.createElement(
+                "div",
+                { className: "dmg-lib-switch", role: "tablist", "aria-label": "素材与归档" },
+                React.createElement(
+                  "button",
+                  {
+                    type: "button",
+                    role: "tab",
+                    className: "dmg-seg",
+                    "aria-selected": !showArchived,
+                    "data-on": !showArchived ? "1" : "0",
+                    onClick: function () { if (showArchived) toggleArchiveView(); },
+                  },
+                  "素材库",
+                ),
+                React.createElement(
+                  "button",
+                  {
+                    type: "button",
+                    role: "tab",
+                    className: "dmg-seg",
+                    "aria-selected": showArchived,
+                    "data-on": showArchived ? "1" : "0",
+                    onClick: function () { if (!showArchived) toggleArchiveView(); },
+                  },
+                  "归档箱",
+                  React.createElement("span", { className: "dmg-seg-count" }, String(archivedCount)),
+                ),
+              ),
+              React.createElement("button", { type: "button", className: "dmg-btn small", onClick: function () { reloadAssets(); } }, "刷新"),
+            ),
           ),
+          React.createElement(
+            "div",
+            { className: "dmg-lib-tools" },
+            React.createElement("div", { className: "dmg-modes" }, filterChips),
+            React.createElement("span", { className: "dmg-lib-result" }, "显示 " + visibleAssets.length + " 件"),
+          ),
+          visibleAssets.length === 0
+            ? React.createElement(
+                "div",
+                { className: "dmg-lib-empty" },
+                React.createElement("div", { className: "dmg-lib-empty-art", "aria-hidden": "true" }, showArchived ? "▣" : "◇"),
+                React.createElement("h3", null, emptyTitle),
+                React.createElement("p", null, emptyText),
+                React.createElement("div", { className: "dmg-lib-empty-actions" }, emptyAction),
+              )
+            : React.createElement(
+                "div",
+                { className: "dmg-grid" },
+                visibleAssets.map(function (asset) {
+                  return React.createElement(AssetCard, {
+                    key: asset.id,
+                    asset: asset,
+                    folders: folders,
+                    onUseImage: applyAssetAsImage,
+                    onMakeVideo: makeVideoFromAsset,
+                    onUseVideo: applyAssetAsVideo,
+                    onPreview: openLightbox,
+                    onDetail: openAssetDetail,
+                    onMove: moveAsset,
+                    onArchive: archiveAsset,
+                    onReveal: function (target) { revealTarget({ id: target.id }); },
+                    onDelete: deleteAsset,
+                  });
+                }),
+              ),
         ),
-        visibleAssets.length === 0
-          ? React.createElement(
-              "div",
-              { className: "dmg-empty" },
-              assets.length === 0
-                ? "素材库还是空的。去「生图」或「生视频」生成第一件作品吧；也可以把已有素材当作下一次的参考。"
-                : showArchived
-                  ? "归档箱里还没有素材。在素材卡片上点「归档」就会收进这里。"
-                  : "这个筛选下还没有素材。可以换一个文件夹或类型看看。",
-            )
-          : React.createElement(
-              "div",
-              { className: "dmg-grid" },
-              visibleAssets.map(function (asset) {
-                return React.createElement(AssetCard, {
-                  key: asset.id,
-                  asset: asset,
-                  folders: folders,
-                  onUseImage: applyAssetAsImage,
-                  onMakeVideo: makeVideoFromAsset,
-                  onUseVideo: applyAssetAsVideo,
-                  onPreview: openLightbox,
-                  onDetail: openAssetDetail,
-                  onMove: moveAsset,
-                  onArchive: archiveAsset,
-                  onReveal: function (target) { revealTarget({ id: target.id }); },
-                  onDelete: deleteAsset,
-                });
-              }),
-            ),
       );
 
       var lightboxEl = null;
@@ -3056,7 +4117,7 @@ window.__ModuleLoader__.load({
                     className: "dmg-lightbox-btn",
                     onClick: function () { archiveAsset(lbAsset, lbAsset.archived !== true); },
                   },
-                  lbAsset.archived === true ? "恢复" : "归档",
+                  lbAsset.archived === true ? "移出归档" : "归档",
                 ),
                 React.createElement(
                   "button",
@@ -3225,10 +4286,165 @@ window.__ModuleLoader__.load({
               onPick: onPickerPick,
               onClose: function () { setPicker(null); },
             });
+      var defaultOutputDir = dirs !== null && dirs !== undefined && dirs.defaultOutputDir ? dirs.defaultOutputDir : "插件数据目录/media";
+      var settingsModalEl =
+        settingsOpen === true
+          ? React.createElement(
+              "div",
+              {
+                className: "dmg-modal dmg-settings-modal",
+                role: "dialog",
+                "aria-modal": "true",
+                "aria-labelledby": "dmg-settings-title",
+                onClick: function (event) {
+                  if (event.target === event.currentTarget) closeSettings();
+                },
+                onKeyDown: function (event) {
+                  if (event.key === "Escape") closeSettings();
+                },
+              },
+              React.createElement(
+                "div",
+                { className: "dmg-modal-panel dmg-settings-panel" },
+                React.createElement(
+                  "div",
+                  { className: "dmg-modal-head" },
+                  React.createElement(
+                    "div",
+                    null,
+                    React.createElement("div", { className: "dmg-modal-title", id: "dmg-settings-title" }, "输出目录设置"),
+                    React.createElement("div", { className: "dmg-settings-kicker" }, "工作台生成与素材的保存位置"),
+                  ),
+                  React.createElement(
+                    "button",
+                    { type: "button", className: "dmg-icon-btn", title: "关闭设置", "aria-label": "关闭设置", onClick: closeSettings, disabled: settingsSaving },
+                    React.createElement(WorkbenchActionIcon, { kind: "close", size: 16 }),
+                  ),
+                ),
+                React.createElement(
+                  "div",
+                  { className: "dmg-settings-field" },
+                  React.createElement(
+                    "div",
+                    { className: "dmg-settings-label-row" },
+                    React.createElement("label", { className: "dmg-settings-label", htmlFor: "dmg-output-dir-input" }, "素材输出目录"),
+                    React.createElement(
+                      "button",
+                      { type: "button", className: "dmg-settings-reset", onClick: function () { setSettingsDir(""); } },
+                      "使用默认目录",
+                    ),
+                  ),
+                  React.createElement("input", {
+                    id: "dmg-output-dir-input",
+                    className: "dmg-settings-input",
+                    type: "text",
+                    value: settingsDir,
+                    spellCheck: false,
+                    autoFocus: true,
+                    placeholder: "留空 = 插件数据目录/media",
+                    "aria-describedby": "dmg-settings-hint",
+                    onChange: function (event) { setSettingsDir(event.target.value); },
+                    onKeyDown: function (event) { if (event.key === "Enter") saveSettings(); },
+                  }),
+                  React.createElement(
+                    "p",
+                    { className: "dmg-settings-hint", id: "dmg-settings-hint" },
+                    "图片、视频和素材库共用这个目录，支持以 ~ 开头的路径。修改后对后续生成立即生效，已有文件不会移动。",
+                  ),
+                  React.createElement("p", { className: "dmg-settings-default" }, "默认目录：" + defaultOutputDir),
+                ),
+                settingsError !== ""
+                  ? React.createElement("div", { className: "dmg-settings-error", role: "alert" }, settingsError)
+                  : null,
+                React.createElement(
+                  "div",
+                  { className: "dmg-settings-actions" },
+                  React.createElement(
+                    "button",
+                    { type: "button", className: "dmg-btn ghost", onClick: closeSettings, disabled: settingsSaving },
+                    "取消",
+                  ),
+                  React.createElement(
+                    "button",
+                    { type: "button", className: "dmg-btn primary", onClick: saveSettings, disabled: settingsSaving },
+                    settingsSaving ? "保存中…" : "保存设置",
+                  ),
+                ),
+              ),
+            )
+          : null;
+      var confirmModalEl = null;
+      if (confirmDialog !== null && confirmDialog !== undefined) {
+        var confirmDanger = confirmDialog.tone === "danger";
+        confirmModalEl = React.createElement(
+          "div",
+          {
+            className: "dmg-modal dmg-confirm-modal",
+            role: "alertdialog",
+            "aria-modal": "true",
+            "aria-labelledby": "dmg-confirm-title",
+            "aria-describedby": "dmg-confirm-desc",
+            onClick: function (event) {
+              if (event.target === event.currentTarget) closeConfirmDialog();
+            },
+            onKeyDown: function (event) {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                closeConfirmDialog();
+              }
+            },
+          },
+          React.createElement(
+            "div",
+            { className: "dmg-confirm-panel" },
+            React.createElement(
+              "div",
+              { className: "dmg-confirm-head" },
+              React.createElement(
+                "div",
+                {
+                  className: "dmg-confirm-icon",
+                  "data-tone": confirmDanger ? "danger" : "primary",
+                  "aria-hidden": "true",
+                },
+                React.createElement(WorkbenchActionIcon, { kind: confirmDialog.icon, size: 20 }),
+              ),
+              React.createElement(
+                "div",
+                { className: "dmg-confirm-copy" },
+                React.createElement("h3", { className: "dmg-confirm-title", id: "dmg-confirm-title" }, confirmDialog.title),
+                React.createElement("p", { className: "dmg-confirm-desc", id: "dmg-confirm-desc" }, confirmDialog.message),
+                confirmDialog.detail !== "" ? React.createElement("p", { className: "dmg-confirm-detail" }, confirmDialog.detail) : null,
+              ),
+            ),
+            React.createElement(
+              "div",
+              { className: "dmg-confirm-actions" },
+              React.createElement(
+                "button",
+                { type: "button", className: "dmg-confirm-btn", autoFocus: confirmDanger, onClick: closeConfirmDialog },
+                "取消",
+              ),
+              React.createElement(
+                "button",
+                {
+                  type: "button",
+                  className: "dmg-confirm-btn " + (confirmDanger ? "danger" : "primary"),
+                  autoFocus: !confirmDanger,
+                  onClick: acceptConfirmDialog,
+                },
+                confirmDialog.confirmLabel,
+              ),
+            ),
+          ),
+        );
+      }
       var overlayOpen =
         (lightbox !== null && lightbox !== undefined) ||
         (picker !== null && picker !== undefined) ||
-        (detail !== null && detail !== undefined);
+        (detail !== null && detail !== undefined) ||
+        settingsOpen === true ||
+        (confirmDialog !== null && confirmDialog !== undefined);
 
       return React.createElement(
         React.Fragment,
@@ -3242,7 +4458,26 @@ window.__ModuleLoader__.load({
             header,
             tabs,
             noticeEl,
-            tab === "image" ? imagePanel : tab === "video" ? videoPanel : libraryPanel,
+            tab === "image"
+              ? imagePanel
+              : tab === "video"
+                ? videoPanel
+                : tab === "library"
+                  ? libraryPanel
+                  : React.createElement(RecycleBinView, {
+                      recycle: recycle,
+                      busy: recycleBusy,
+                      onRestoreAsset: restoreAssetFromTrash,
+                      onPurgeAsset: purgeAsset,
+                      onRestoreTask: restoreTaskFromTrash,
+                      onPurgeTask: purgeTask,
+                      onEmpty: emptyRecycleBin,
+                      onGoLibrary: function () {
+                        setTab("library");
+                        setShowArchived(false);
+                        setFolderFilter("all");
+                      },
+                    }),
             tab === "video" ? tasksBlock : null,
             React.createElement("input", {
               ref: fileInputRef,
@@ -3256,6 +4491,8 @@ window.__ModuleLoader__.load({
         detailEl,
         pickerEl,
         lightboxEl,
+        settingsModalEl,
+        confirmModalEl,
       );
     }
 

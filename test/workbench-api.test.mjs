@@ -339,15 +339,42 @@ test('list_media_assets returns both image and video assets and is not gated', a
   assert.ok(result.assets.some((item) => item.kind === 'image'))
 })
 
-test('POST /assets/delete removes the record and the local file', async () => {
+test('asset recycle bin: delete is soft, restore and permanent purge manage the local file', async () => {
   const listed = await getJson('/dsh-image-gen/assets')
   const image = listed.body.assets.find((item) => item.id === newAssetId)
+  const activePurge = await postJson('/dsh-image-gen/assets/purge', { id: image.id })
+  assert.equal(activePurge.body.ok, false)
+  assert.match(activePurge.body.error, /只能永久删除回收站中的素材/)
+
   const removed = await postJson('/dsh-image-gen/assets/delete', { id: image.id })
   assert.equal(removed.body.ok, true)
-  assert.equal(removed.body.fileRemoved, true)
-  assert.equal(existsSync(image.file), false)
-  const after = await getJson('/dsh-image-gen/assets')
+  assert.equal(removed.body.changed, 1)
+  assert.equal(removed.body.trashed, true)
+  assert.equal(existsSync(image.file), true, 'soft delete keeps the local file')
+
+  let after = await getJson('/dsh-image-gen/assets')
   assert.equal(after.body.assets.some((item) => item.id === image.id), false)
+  let bin = await getJson('/dsh-image-gen/recycle-bin')
+  assert.ok(bin.body.assets.some((item) => item.id === image.id && item.deletedAt > 0))
+  assert.ok(bin.body.counts.assets >= 1)
+
+  const restored = await postJson('/dsh-image-gen/assets/restore', { id: image.id })
+  assert.equal(restored.body.ok, true)
+  assert.equal(restored.body.changed, 1)
+  after = await getJson('/dsh-image-gen/assets')
+  assert.ok(after.body.assets.some((item) => item.id === image.id))
+  bin = await getJson('/dsh-image-gen/recycle-bin')
+  assert.equal(bin.body.assets.some((item) => item.id === image.id), false)
+
+  await postJson('/dsh-image-gen/assets/delete', { id: image.id })
+  const purged = await postJson('/dsh-image-gen/assets/purge', { id: image.id })
+  assert.equal(purged.body.ok, true)
+  assert.equal(purged.body.filesRemoved, 1)
+  assert.equal(existsSync(image.file), false)
+  after = await getJson('/dsh-image-gen/assets')
+  assert.equal(after.body.assets.some((item) => item.id === image.id), false)
+  bin = await getJson('/dsh-image-gen/recycle-bin')
+  assert.equal(bin.body.assets.some((item) => item.id === image.id), false)
 })
 
 test('GET /remote-models maps output_modalities into image/video flags', async () => {
@@ -452,4 +479,100 @@ test('archive: archive flags an asset, can be repeated, and can be restored', as
   assert.equal(restored.body.changed, 1)
   after = await getJson('/dsh-image-gen/assets')
   assert.equal(after.body.assets.find((item) => item.id === image.id).archived, false)
+})
+
+test('task recycle bin: delete keeps the finished asset, restore revives polling, purge removes only the record', async () => {
+  const listed = await getJson('/dsh-image-gen/tasks')
+  const succeeded = listed.body.tasks.find((item) => item.status === 'succeeded' && item.assetId)
+  assert.ok(succeeded, 'expected a succeeded video task with an asset')
+  const assetId = succeeded.assetId
+  const assetsBefore = await getJson('/dsh-image-gen/assets')
+  assert.ok(assetsBefore.body.assets.some((item) => item.id === assetId))
+
+  const removed = await postJson('/dsh-image-gen/tasks/delete', { id: succeeded.id })
+  assert.equal(removed.body.ok, true)
+  assert.equal(removed.body.changed, 1)
+  assert.equal(removed.body.trashed, true)
+  assert.equal(removed.body.stillRunning, false)
+  let after = await getJson('/dsh-image-gen/tasks')
+  assert.equal(after.body.tasks.some((item) => item.id === succeeded.id), false)
+  let bin = await getJson('/dsh-image-gen/recycle-bin')
+  assert.ok(bin.body.tasks.some((item) => item.id === succeeded.id))
+  const media = await originalFetch(base + '/dsh-image-gen/media?id=' + encodeURIComponent(assetId))
+  assert.equal(media.status, 200, 'task deletion does not delete the asset')
+
+  const restored = await postJson('/dsh-image-gen/tasks/restore', { id: succeeded.id })
+  assert.equal(restored.body.ok, true)
+  after = await getJson('/dsh-image-gen/tasks')
+  assert.ok(after.body.tasks.some((item) => item.id === succeeded.id))
+
+  const active = await postJson('/dsh-image-gen/generate', { mode: 't2v', prompt: '回收站活跃任务' })
+  assert.equal(active.body.ok, true, active.body.error)
+  const activeRemoved = await postJson('/dsh-image-gen/tasks/delete', { id: active.body.task.id })
+  assert.equal(activeRemoved.body.ok, true)
+  assert.equal(activeRemoved.body.stillRunning, true)
+  await postJson('/dsh-image-gen/tasks/restore', { id: active.body.task.id })
+  const cancelled = await postJson('/dsh-image-gen/tasks/cancel', { id: active.body.task.id })
+  assert.equal(cancelled.body.ok, true, cancelled.body.error)
+
+  await postJson('/dsh-image-gen/tasks/delete', { id: succeeded.id })
+  const purged = await postJson('/dsh-image-gen/tasks/purge', { id: succeeded.id })
+  assert.equal(purged.body.ok, true)
+  assert.equal(purged.body.changed, 1)
+  after = await getJson('/dsh-image-gen/tasks')
+  assert.equal(after.body.tasks.some((item) => item.id === succeeded.id), false)
+  bin = await getJson('/dsh-image-gen/recycle-bin')
+  assert.equal(bin.body.tasks.some((item) => item.id === succeeded.id), false)
+  const assetsAfter = await getJson('/dsh-image-gen/assets')
+  assert.ok(assetsAfter.body.assets.some((item) => item.id === assetId), 'purging the task record never deletes its asset')
+})
+
+test('empty recycle bin purges trashed assets and tasks and removes asset files', async () => {
+  const generated = await postJson('/dsh-image-gen/generate', { mode: 't2i', prompt: '清空回收站测试' })
+  assert.equal(generated.body.ok, true, generated.body.error)
+  const asset = generated.body.asset
+  const created = await postJson('/dsh-image-gen/generate', { mode: 't2v', prompt: '清空回收站任务' })
+  assert.equal(created.body.ok, true, created.body.error)
+  assert.equal((await postJson('/dsh-image-gen/assets/delete', { id: asset.id })).body.ok, true)
+  assert.equal((await postJson('/dsh-image-gen/tasks/delete', { id: created.body.task.id })).body.ok, true)
+
+  const emptied = await postJson('/dsh-image-gen/recycle-bin/empty', {})
+  assert.equal(emptied.body.ok, true)
+  assert.ok(emptied.body.assets >= 1)
+  assert.ok(emptied.body.tasks >= 1)
+  assert.ok(emptied.body.filesRemoved >= 1)
+  assert.equal(existsSync(asset.file), false)
+  const bin = await getJson('/dsh-image-gen/recycle-bin')
+  assert.equal(bin.body.counts.total, 0)
+  const assets = await getJson('/dsh-image-gen/assets')
+  assert.equal(assets.body.assets.some((item) => item.id === asset.id), false)
+  const tasks = await getJson('/dsh-image-gen/tasks')
+  assert.equal(tasks.body.tasks.some((item) => item.id === created.body.task.id), false)
+})
+
+test('workbench output dir: POST /config persists outputDir, resolves paths, and restores the default', async () => {
+  const initial = await getJson('/dsh-image-gen/config')
+  assert.equal(initial.body.config.outputDir, join(testHome, 'workbench-out'))
+
+  const customDir = join(testHome, 'custom-media-out')
+  const saved = await postJson('/dsh-image-gen/config', {
+    config: { ...initial.body.config, outputDir: customDir },
+  })
+  assert.equal(saved.status, 200)
+  assert.equal(saved.body.ok, true)
+  assert.equal(saved.body.config.outputDir, customDir)
+  assert.equal(saved.body.config.apiKey, 'test-key')
+  assert.equal(saved.body.config.model, 'doubao-seedream-5.5')
+
+  const custom = await getJson('/dsh-image-gen/config')
+  assert.equal(custom.body.config.outputDir, customDir)
+  assert.equal(custom.body.paths.outputDir, customDir)
+
+  const defaulted = await postJson('/dsh-image-gen/config', {
+    config: { ...initial.body.config, outputDir: '' },
+  })
+  assert.equal(defaulted.body.ok, true)
+  assert.equal(defaulted.body.config.outputDir, '')
+  const after = await getJson('/dsh-image-gen/config')
+  assert.equal(after.body.paths.outputDir, after.body.paths.defaultOutputDir)
 })

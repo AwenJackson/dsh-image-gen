@@ -780,6 +780,7 @@ async function resolveReference(input, kind, options = {}) {
   const fromAsset = async (id) => {
     const asset = await assetStore.get(id)
     if (!asset) throw new Error(`找不到资产：${id}`)
+    if (asset.deletedAt > 0) throw new Error('该素材在回收站中，请先恢复后再使用')
     if (asset.kind !== kind) {
       throw new Error(`资产「${asset.name || id}」是${asset.kind === 'video' ? '视频' : '图片'}，不能当作${label}`)
     }
@@ -2020,7 +2021,9 @@ function registerRoutes(ctx) {
                   return
                 }
                 const config = await loadConfig()
-                const assets = await assetStore.list()
+                const allAssets = await assetStore.list({ includeDeleted: true })
+                const assets = allAssets.filter((asset) => !(asset.deletedAt > 0))
+                const trashed = allAssets.filter((asset) => asset.deletedAt > 0)
                 const folders = await assetStore.listFolders()
                 json(response, 200, {
                   ok: true,
@@ -2030,6 +2033,7 @@ function registerRoutes(ctx) {
                     image: assets.filter((asset) => asset.kind === 'image').length,
                     video: assets.filter((asset) => asset.kind === 'video').length,
                     archived: assets.filter((asset) => asset.archived === true).length,
+                    trash: trashed.length,
                   },
                   dirs: {
                     dataDir: DATA_DIR,
@@ -2047,7 +2051,12 @@ function registerRoutes(ctx) {
           },
         }
 
-        /* ---- delete one asset (record + local file) ---- */
+        /* ---- recycle bin: asset deletion is now soft; local files stay until purge ---- */
+        const idsFromBody = (body) =>
+          (Array.isArray(body?.ids) ? body.ids : typeof body?.id === 'string' ? [body.id] : []).filter(
+            (item) => typeof item === 'string' && item !== '',
+          )
+
         const assetDeleteRoute = {
           kind: 'exact',
           path: SLOT_ROUTE + '/assets/delete',
@@ -2058,14 +2067,84 @@ function registerRoutes(ctx) {
                 return
               }
               const body = await readJson(request, 1024 * 1024)
-              const id = typeof body?.id === 'string' ? body.id : ''
-              const removed = await assetStore.remove(id)
-              if (!removed) {
-                json(response, 404, { ok: false, error: '资产不存在或已经被删除' })
+              const ids = idsFromBody(body)
+              if (ids.length === 0) {
+                json(response, 400, { ok: false, error: '缺少要删除的素材' })
                 return
               }
-              const fileRemoved = await assetStore.removeFile(removed)
-              json(response, 200, { ok: true, id, fileRemoved })
+              const known = new Set((await assetStore.list({ includeDeleted: true })).map((asset) => asset.id))
+              if (!ids.some((id) => known.has(id))) {
+                json(response, 404, { ok: false, error: '素材不存在或已经被彻底删除' })
+                return
+              }
+              const changed = await assetStore.trash(ids)
+              json(response, 200, { ok: true, changed, trashed: true })
+            } catch (error) {
+              json(response, 400, { ok: false, error: String(error?.message || error) })
+            }
+          }),
+        }
+
+        const assetRestoreRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/assets/restore',
+          handler: guardedMutation(async (request, response) => {
+            try {
+              if (request.method !== 'POST') {
+                json(response, 405, { ok: false, error: 'method not allowed' })
+                return
+              }
+              const body = await readJson(request, 1024 * 1024)
+              const ids = idsFromBody(body)
+              if (ids.length === 0) {
+                json(response, 400, { ok: false, error: '缺少要恢复的素材' })
+                return
+              }
+              const known = new Set((await assetStore.list({ includeDeleted: true })).map((asset) => asset.id))
+              if (!ids.some((id) => known.has(id))) {
+                json(response, 404, { ok: false, error: '素材不存在或已经被彻底删除' })
+                return
+              }
+              const changed = await assetStore.restore(ids)
+              json(response, 200, { ok: true, changed })
+            } catch (error) {
+              json(response, 400, { ok: false, error: String(error?.message || error) })
+            }
+          }),
+        }
+
+        const assetPurgeRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/assets/purge',
+          handler: guardedMutation(async (request, response) => {
+            try {
+              if (request.method !== 'POST') {
+                json(response, 405, { ok: false, error: 'method not allowed' })
+                return
+              }
+              const body = await readJson(request, 1024 * 1024)
+              const ids = idsFromBody(body)
+              if (ids.length === 0) {
+                json(response, 400, { ok: false, error: '缺少要永久删除的素材' })
+                return
+              }
+              const wanted = new Set(ids)
+              const allAssets = await assetStore.list({ includeDeleted: true })
+              const active = allAssets.find((asset) => wanted.has(asset.id) && !(asset.deletedAt > 0))
+              if (active) {
+                json(response, 400, { ok: false, error: '只能永久删除回收站中的素材；请先移入回收站' })
+                return
+              }
+              const removed = await assetStore.purge(ids)
+              if (removed.length === 0) {
+                json(response, 404, { ok: false, error: '回收站中没有这些素材' })
+                return
+              }
+              let filesRemoved = 0
+              for (const asset of removed) {
+                if (await assetStore.removeFile(asset)) filesRemoved += 1
+              }
+              json(response, 200, { ok: true, changed: removed.length, filesRemoved })
             } catch (error) {
               json(response, 400, { ok: false, error: String(error?.message || error) })
             }
@@ -2479,6 +2558,7 @@ function registerRoutes(ctx) {
               const id = typeof body?.id === 'string' ? body.id : ''
               const task = await taskStore.get(id)
               if (!task) throw new Error('任务不存在')
+              if (task.deletedAt > 0) throw new Error('任务在回收站中，请先恢复后再取消')
               if (isTerminalVideoStatus(task.status)) {
                 json(response, 200, { ok: true, task: publicTask(task) })
                 return
@@ -2507,6 +2587,147 @@ function registerRoutes(ctx) {
               json(response, 200, { ok: true, task: publicTask(updated) })
             } catch (error) {
               json(response, 200, { ok: false, error: String(error?.message || error) })
+            }
+          }),
+        }
+
+        /* ---- task records: soft delete / restore / permanent purge ---- */
+        const taskDeleteRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/tasks/delete',
+          handler: guardedMutation(async (request, response) => {
+            try {
+              if (request.method !== 'POST') {
+                json(response, 405, { ok: false, error: 'method not allowed' })
+                return
+              }
+              const body = await readJson(request, 1024 * 1024)
+              const id = typeof body?.id === 'string' ? body.id : ''
+              const task = await taskStore.get(id)
+              if (!task || task.deletedAt > 0) {
+                json(response, 404, { ok: false, error: '任务不存在或已经在回收站中' })
+                return
+              }
+              const changed = await taskStore.trash(id)
+              json(response, 200, { ok: true, changed, trashed: true, stillRunning: !isTerminalVideoStatus(task.status) })
+            } catch (error) {
+              json(response, 400, { ok: false, error: String(error?.message || error) })
+            }
+          }),
+        }
+
+        const taskRestoreRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/tasks/restore',
+          handler: guardedMutation(async (request, response) => {
+            try {
+              if (request.method !== 'POST') {
+                json(response, 405, { ok: false, error: 'method not allowed' })
+                return
+              }
+              const body = await readJson(request, 1024 * 1024)
+              const id = typeof body?.id === 'string' ? body.id : ''
+              const task = await taskStore.get(id)
+              if (!task) {
+                json(response, 404, { ok: false, error: '任务不存在或已经被彻底删除' })
+                return
+              }
+              const changed = await taskStore.restore(id)
+              json(response, 200, { ok: true, changed })
+            } catch (error) {
+              json(response, 400, { ok: false, error: String(error?.message || error) })
+            }
+          }),
+        }
+
+        const taskPurgeRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/tasks/purge',
+          handler: guardedMutation(async (request, response) => {
+            try {
+              if (request.method !== 'POST') {
+                json(response, 405, { ok: false, error: 'method not allowed' })
+                return
+              }
+              const body = await readJson(request, 1024 * 1024)
+              const ids = idsFromBody(body)
+              if (ids.length === 0) {
+                json(response, 400, { ok: false, error: '缺少要永久删除的任务' })
+                return
+              }
+              const allTasks = await taskStore.list({ includeDeleted: true })
+              const wanted = new Set(ids)
+              if (allTasks.some((task) => wanted.has(task.id) && !(task.deletedAt > 0))) {
+                json(response, 400, { ok: false, error: '只能永久删除回收站中的任务；请先移入回收站' })
+                return
+              }
+              const removed = await taskStore.purge(ids)
+              if (removed.length === 0) {
+                json(response, 404, { ok: false, error: '回收站中没有这些任务' })
+                return
+              }
+              json(response, 200, { ok: true, changed: removed.length })
+            } catch (error) {
+              json(response, 400, { ok: false, error: String(error?.message || error) })
+            }
+          }),
+        }
+
+        /* ---- unified recycle bin: deleted assets + deleted task records ---- */
+        const recycleBinRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/recycle-bin',
+          handler: (request, response) => {
+            ;(async () => {
+              try {
+                if (request.method !== 'GET') {
+                  json(response, 405, { ok: false, error: 'method not allowed' })
+                  return
+                }
+                const allAssets = await assetStore.list({ includeDeleted: true })
+                const allTasks = await taskStore.list({ includeDeleted: true })
+                const assets = allAssets
+                  .filter((asset) => asset.deletedAt > 0)
+                  .sort((a, b) => (Number(b.deletedAt) || 0) - (Number(a.deletedAt) || 0))
+                const tasks = allTasks
+                  .filter((task) => task.deletedAt > 0)
+                  .sort((a, b) => (Number(b.deletedAt) || 0) - (Number(a.deletedAt) || 0))
+                json(response, 200, {
+                  ok: true,
+                  assets: assets.map(publicAsset),
+                  tasks: tasks.map(publicTask),
+                  counts: { assets: assets.length, tasks: tasks.length, total: assets.length + tasks.length },
+                })
+              } catch (error) {
+                json(response, 500, { ok: false, error: String(error?.message || error) })
+              }
+            })()
+          },
+        }
+
+        const recycleBinEmptyRoute = {
+          kind: 'exact',
+          path: SLOT_ROUTE + '/recycle-bin/empty',
+          handler: guardedMutation(async (request, response) => {
+            try {
+              if (request.method !== 'POST') {
+                json(response, 405, { ok: false, error: 'method not allowed' })
+                return
+              }
+              const removedAssets = await assetStore.purgeTrashed()
+              const removedTasks = await taskStore.purgeTrashed()
+              let filesRemoved = 0
+              for (const asset of removedAssets) {
+                if (await assetStore.removeFile(asset)) filesRemoved += 1
+              }
+              json(response, 200, {
+                ok: true,
+                assets: removedAssets.length,
+                tasks: removedTasks.length,
+                filesRemoved,
+              })
+            } catch (error) {
+              json(response, 400, { ok: false, error: String(error?.message || error) })
             }
           }),
         }
@@ -2573,6 +2794,8 @@ function registerRoutes(ctx) {
           ['price', priceRoute],
           ['assets', assetsRoute],
           ['assets/delete', assetDeleteRoute],
+          ['assets/restore', assetRestoreRoute],
+          ['assets/purge', assetPurgeRoute],
           ['assets/reveal', assetRevealRoute],
           ['assets/move', assetMoveRoute],
           ['assets/archive', assetArchiveRoute],
@@ -2583,6 +2806,11 @@ function registerRoutes(ctx) {
           ['generate', generateRoute],
           ['tasks', tasksRoute],
           ['tasks/cancel', taskCancelRoute],
+          ['tasks/delete', taskDeleteRoute],
+          ['tasks/restore', taskRestoreRoute],
+          ['tasks/purge', taskPurgeRoute],
+          ['recycle-bin', recycleBinRoute],
+          ['recycle-bin/empty', recycleBinEmptyRoute],
           ['remote-models', remoteModelsRoute],
         ]
         const registeredDisposers = []
