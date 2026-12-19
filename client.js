@@ -63,6 +63,8 @@ window.__ModuleLoader__.load({
       ".dmg-wb { box-sizing: border-box; width: 100%; min-width: 0; height: 100%; overflow: auto; padding: 24px 28px 48px; color: var(--dsw-alias-label-primary, #111); font-size: 13px; line-height: 1.55; background: rgba(255,255,255,.72); backdrop-filter: blur(22px) saturate(1.1); }",
       "body[data-ds-dark-theme] .dmg-wb { background: rgba(12,15,22,.62); }",
       ".dmg-wb *, .dmg-wb *::before, .dmg-wb *::after { box-sizing: border-box; }",
+      ".dmg-lightbox, .dmg-lightbox *, .dmg-lightbox *::before, .dmg-lightbox *::after, .dmg-modal, .dmg-modal *, .dmg-modal *::before, .dmg-modal *::after { box-sizing: border-box; }",
+      ".dmg-wb.dmg-locked { overflow: hidden; }",
       ".dmg-wb-inner { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }",
       ".dmg-wb-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }",
       ".dmg-wb-title { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: .2px; }",
@@ -132,7 +134,7 @@ window.__ModuleLoader__.load({
       ".dmg-asset-actions { display: flex; gap: 10px; flex-wrap: wrap; padding-top: 4px; }",
       ".dmg-empty { padding: 24px 8px; text-align: center; color: var(--dsw-alias-label-secondary, #666); font-size: 13px; }",
       ".dmg-modal { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 24px; }",
-      ".dmg-modal-panel { width: min(720px, 100%); max-height: min(78vh, 640px); overflow: auto; background: var(--dsw-alias-bg-base, #fff); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.25)); box-shadow: 0 12px 40px rgba(0,0,0,.25); }",
+      ".dmg-modal-panel { width: min(720px, 100%); max-height: min(78vh, 640px); overflow: auto; overscroll-behavior: contain; background: var(--dsw-alias-bg-base, #fff); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.25)); box-shadow: 0 12px 40px rgba(0,0,0,.25); }",
       ".dmg-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }",
       ".dmg-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }",
       ".dmg-picker-item { display: flex; flex-direction: column; gap: 4px; padding: 0; border: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.25)); border-radius: 10px; overflow: hidden; background: transparent; cursor: pointer; text-align: left; font: inherit; color: inherit; }",
@@ -152,7 +154,7 @@ window.__ModuleLoader__.load({
       ".dmg-lightbox-btn { cursor: pointer; border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08); color: #fff; border-radius: 8px; font: inherit; font-size: 12px; padding: 4px 10px; text-decoration: none; }",
       ".dmg-lightbox-btn:hover { background: rgba(255,255,255,.18); }",
       ".dmg-lightbox-btn:disabled { opacity: .35; cursor: default; }",
-      ".dmg-lightbox-stage { order: 1; flex: 1; min-height: 0; overflow: auto; display: flex; padding: 44px 20px 16px; }",
+      ".dmg-lightbox-stage { order: 1; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; padding: 44px 20px 16px; }",
       ".dmg-lightbox-img { margin: auto; display: block; border-radius: 6px; box-shadow: 0 8px 40px rgba(0,0,0,.5); background: rgba(255,255,255,.04); }",
       ".dmg-lightbox-caption { order: 2; padding: 0 20px 10px; color: rgba(255,255,255,.78); font-size: 12px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
     ].join("\n");
@@ -1712,6 +1714,20 @@ window.__ModuleLoader__.load({
         };
       }, [lightbox, assets, filter, folderFilter, showArchived]);
 
+      React.useEffect(function () {
+        if (lightbox === null || lightbox === undefined) return undefined;
+        function onWheel(event) {
+          var target = event.target;
+          var stage = target && target.closest ? target.closest(".dmg-lightbox-stage") : null;
+          if (stage && stage.scrollHeight > stage.clientHeight + 1) return;
+          event.preventDefault();
+        }
+        document.addEventListener("wheel", onWheel, { passive: false });
+        return function () {
+          document.removeEventListener("wheel", onWheel);
+        };
+      }, [lightbox]);
+
       function createFolder() {
         var name = String(folderName || "").trim();
         if (name === "") {
@@ -2537,34 +2553,44 @@ window.__ModuleLoader__.load({
         }
       }
 
+      var pickerEl =
+        picker === null || picker === undefined
+          ? null
+          : React.createElement(AssetPicker, {
+              kind: picker.kind,
+              assets: assets,
+              onPick: onPickerPick,
+              onClose: function () { setPicker(null); },
+            });
+      var overlayOpen =
+        (lightbox !== null && lightbox !== undefined) ||
+        (picker !== null && picker !== undefined);
+
       return React.createElement(
-        "div",
-        { className: "dmg-wb" },
+        React.Fragment,
+        null,
         React.createElement(
           "div",
-          { className: "dmg-wb-inner" },
-          header,
-          tabs,
-          noticeEl,
-          tab === "image" ? imagePanel : tab === "video" ? videoPanel : libraryPanel,
-          tab === "video" ? tasksBlock : null,
-          picker === null || picker === undefined
-            ? null
-            : React.createElement(AssetPicker, {
-                kind: picker.kind,
-                assets: assets,
-                onPick: onPickerPick,
-                onClose: function () { setPicker(null); },
-              }),
-          lightboxEl,
-          React.createElement("input", {
-            ref: fileInputRef,
-            type: "file",
-            accept: "image/*,video/*",
-            style: { display: "none" },
-            onChange: onFileChosen,
-          }),
+          { className: "dmg-wb" + (overlayOpen ? " dmg-locked" : "") },
+          React.createElement(
+            "div",
+            { className: "dmg-wb-inner" },
+            header,
+            tabs,
+            noticeEl,
+            tab === "image" ? imagePanel : tab === "video" ? videoPanel : libraryPanel,
+            tab === "video" ? tasksBlock : null,
+            React.createElement("input", {
+              ref: fileInputRef,
+              type: "file",
+              accept: "image/*,video/*",
+              style: { display: "none" },
+              onChange: onFileChosen,
+            }),
+          ),
         ),
+        pickerEl,
+        lightboxEl,
       );
     }
 

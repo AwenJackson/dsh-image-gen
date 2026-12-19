@@ -20,6 +20,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - **New routes**: `/assets`, `/assets/delete`, `/assets/reveal`, `/assets/move`, `/assets/archive`, `/folders`, `/media` (Range streaming), `/upload`, `/upload-file`, `/generate`, `/tasks`, `/tasks/cancel`, `/remote-models`.
 - **Engine module** `engine.js` (request builders / response parsers for images and video) and **store module** `store.js` (assets / tasks JSON stores), with `test/engine.test.mjs` and `test/workbench-api.test.mjs`.
 
+### Fixed
+- The image lightbox and the asset picker are now rendered outside the scrolling workbench container as viewport-fixed overlays (the container's `backdrop-filter` used to become their containing block, so a preview opened from a scrolled position stayed on the first screen) and the workbench scroll is locked while an overlay is open; wheel events no longer scroll the page behind the preview.
+
 ### Changed
 - `generate_image` now also returns `assetId` and `mode` (`t2i` / `i2i`), registers generated images into the asset library, and its description mentions reference images.
 - The per-session guard covers both `generate_image` and `generate_video`; its message is now 「生图/视频」开关未打开…; the composer pill and settings labels read 生图/视频.
