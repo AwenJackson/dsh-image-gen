@@ -133,8 +133,33 @@ window.__ModuleLoader__.load({
       ".dmg-asset-time { font-size: 11px; color: var(--dsw-alias-label-secondary, #888); opacity: .8; }",
       ".dmg-asset-actions { display: flex; gap: 10px; flex-wrap: wrap; padding-top: 4px; }",
       ".dmg-empty { padding: 24px 8px; text-align: center; color: var(--dsw-alias-label-secondary, #666); font-size: 13px; }",
-      ".dmg-modal { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 24px; }",
-      ".dmg-modal-panel { width: min(720px, 100%); max-height: min(78vh, 640px); overflow: auto; overscroll-behavior: contain; background: var(--dsw-alias-bg-base, #fff); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.25)); box-shadow: 0 12px 40px rgba(0,0,0,.25); }",
+      ".dmg-modal { position: fixed; inset: 0; z-index: 50; background: rgba(6,8,14,.66); display: flex; align-items: center; justify-content: center; padding: 24px; }",
+      ".dmg-modal-panel { width: min(720px, 100%); max-height: min(78vh, 640px); overflow: auto; overscroll-behavior: contain; background: #ffffff; color: #16181d; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; border: 1px solid rgba(128,128,128,.25); box-shadow: 0 18px 60px rgba(0,0,0,.45); }",
+      "body[data-ds-dark-theme] .dmg-modal-panel { background: #1a1f2b; color: #eef1f7; border-color: rgba(255,255,255,.14); }",
+      ".dmg-modal-panel .dmg-muted { color: #6b7280; }",
+      "body[data-ds-dark-theme] .dmg-modal-panel .dmg-muted { color: #9aa3b2; }",
+      ".dmg-modal-panel .dmg-picker-item { background: rgba(127,127,127,.08); }",
+      ".dmg-modal-panel .dmg-btn { border-color: rgba(128,128,128,.35); color: inherit; }",
+      ".dmg-detail-panel { width: min(760px, 100%); }",
+      ".dmg-detail-prompt { white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.65; padding: 10px 12px; border-radius: 10px; background: rgba(127,127,127,.10); max-height: 32vh; overflow: auto; flex: 0 0 auto; }",
+      ".dmg-detail-grid { display: grid; grid-template-columns: 86px 1fr; gap: 6px 12px; font-size: 12px; line-height: 1.55; }",
+      ".dmg-detail-key { color: #6b7280; }",
+      "body[data-ds-dark-theme] .dmg-detail-key { color: #9aa3b2; }",
+      ".dmg-detail-val { word-break: break-word; white-space: pre-wrap; min-width: 0; }",
+      ".dmg-detail-media { display: flex; justify-content: center; background: rgba(127,127,127,.10); border-radius: 10px; padding: 6px; flex: 0 0 auto; }",
+      ".dmg-detail-media img, .dmg-detail-media video { display: block; max-width: 100%; max-height: 300px; border-radius: 8px; }",
+      ".dmg-result { border: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.25)); border-radius: 14px; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }",
+      ".dmg-result-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }",
+      ".dmg-result-title { font-weight: 600; font-size: 13px; }",
+      ".dmg-result-media { display: flex; justify-content: center; background: rgba(127,127,127,.08); border-radius: 10px; padding: 6px; }",
+      ".dmg-result-media img, .dmg-result-media video { display: block; max-width: 100%; max-height: 420px; border-radius: 8px; }",
+      ".dmg-result-prompt { font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; max-height: 120px; overflow: auto; color: var(--dsw-alias-label-secondary, #666); }",
+      ".dmg-result-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }",
+      ".dmg-progress { position: relative; height: 4px; border-radius: 2px; background: rgba(127,127,127,.18); overflow: hidden; }",
+      ".dmg-progress > i { position: absolute; top: 0; bottom: 0; width: 38%; border-radius: 2px; background: #3b82f6; animation: dmg-progress-slide 1.25s ease-in-out infinite; }",
+      "@keyframes dmg-progress-slide { 0% { left: -40%; } 100% { left: 100%; } }",
+      ".dmg-task-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; flex-shrink: 0; }",
+      ".dmg-duration-presets { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }",
       ".dmg-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }",
       ".dmg-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }",
       ".dmg-picker-item { display: flex; flex-direction: column; gap: 4px; padding: 0; border: 1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.25)); border-radius: 10px; overflow: hidden; background: transparent; cursor: pointer; text-align: left; font: inherit; color: inherit; }",
@@ -156,7 +181,7 @@ window.__ModuleLoader__.load({
       ".dmg-lightbox-btn:disabled { opacity: .35; cursor: default; }",
       ".dmg-lightbox-stage { order: 1; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; padding: 44px 20px 16px; }",
       ".dmg-lightbox-img { margin: auto; display: block; border-radius: 6px; box-shadow: 0 8px 40px rgba(0,0,0,.5); background: rgba(255,255,255,.04); }",
-      ".dmg-lightbox-caption { order: 2; padding: 0 20px 10px; color: rgba(255,255,255,.78); font-size: 12px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
+      ".dmg-lightbox-caption { order: 2; padding: 0 20px 10px; color: rgba(255,255,255,.82); font-size: 12px; text-align: center; white-space: pre-wrap; word-break: break-word; line-height: 1.55; max-height: 22vh; overflow: auto; overscroll-behavior: contain; flex-shrink: 0; }",
     ].join("\n");
 
     var CSS = [
@@ -399,6 +424,29 @@ window.__ModuleLoader__.load({
       var pricePair = React.useState(null);
       var price = pricePair[0];
       var setPrice = pricePair[1];
+      var settingsRemotePair = React.useState([]);
+      var settingsRemote = settingsRemotePair[0];
+      var setSettingsRemote = settingsRemotePair[1];
+      var settingsRemoteErrorPair = React.useState("");
+      var settingsRemoteError = settingsRemoteErrorPair[0];
+      var setSettingsRemoteError = settingsRemoteErrorPair[1];
+
+      function loadSettingsRemoteModels() {
+        getJson(REMOTE_MODELS_PATH)
+          .then(function (body) {
+            if (body !== null && body !== undefined && body.ok === true) {
+              setSettingsRemote(Array.isArray(body.models) ? body.models : []);
+              setSettingsRemoteError("");
+            } else {
+              setSettingsRemote([]);
+              setSettingsRemoteError((body !== null && body !== undefined && body.error) || "获取模型列表失败");
+            }
+          })
+          .catch(function () {
+            setSettingsRemote([]);
+            setSettingsRemoteError("获取模型列表失败");
+          });
+      }
 
       function loadCost() {
         getJson(COST_PATH)
@@ -467,6 +515,7 @@ window.__ModuleLoader__.load({
           });
         loadCost();
         loadModels();
+        loadSettingsRemoteModels();
         return function () {
           cancelled = true;
         };
@@ -579,6 +628,7 @@ window.__ModuleLoader__.load({
               setStatus({ ok: true, text: "已保存。开着的会话里，下一次出图 / 出视频就用新配置。" });
               loadCost();
               loadPrice(form.model);
+              loadSettingsRemoteModels();
             } else {
               setStatus({ ok: false, text: (body !== null && body !== undefined && body.error) || "保存失败" });
             }
@@ -622,6 +672,23 @@ window.__ModuleLoader__.load({
           ? "凭据文件里还没有 Key，可直接在下面填。"
           : "已有凭据变量：" + credentials.join("、");
 
+      var settingsImageModels = settingsRemote.filter(function (model) {
+        var caps = modelCaps(model);
+        return caps.indexOf("t2i") >= 0 || caps.indexOf("i2i") >= 0;
+      });
+      var settingsVideoModels = settingsRemote.filter(function (model) {
+        var caps = modelCaps(model);
+        return caps.indexOf("t2v") >= 0 || caps.indexOf("i2v") >= 0 || caps.indexOf("v2v") >= 0;
+      });
+      var settingsImageModelKnown = false;
+      for (var sim = 0; sim < settingsImageModels.length; sim += 1) {
+        if (settingsImageModels[sim].id === form.model) settingsImageModelKnown = true;
+      }
+      var settingsVideoModelKnown = false;
+      for (var svm = 0; svm < settingsVideoModels.length; svm += 1) {
+        if (settingsVideoModels[svm].id === form.videoModel) settingsVideoModelKnown = true;
+      }
+
       return React.createElement(
         "div",
         { className: "dsh-image-gen-settings" },
@@ -663,19 +730,41 @@ window.__ModuleLoader__.load({
         React.createElement(
           "div",
           { className: "dsh-image-gen-field" },
-          React.createElement("label", null, "模型"),
-          React.createElement("input", {
-            type: "text",
-            value: form.model,
-            spellCheck: false,
-            list: "dsh-image-gen-model-options",
-            placeholder: "doubao-seedream-5.5",
-            onChange: function (event) {
-              var value = event.target.value;
-              patchForm({ model: value });
-              loadPrice(value);
-            },
-          }),
+          React.createElement("label", null, "模型（默认图片模型）"),
+          settingsImageModels.length > 0
+            ? React.createElement(
+                "select",
+                {
+                  value: form.model,
+                  onChange: function (event) {
+                    var value = event.target.value;
+                    patchForm({ model: value });
+                    loadPrice(value);
+                  },
+                },
+                settingsImageModelKnown || form.model === ""
+                  ? null
+                  : React.createElement("option", { value: form.model }, form.model + "（当前值）"),
+                settingsImageModels.map(function (model) {
+                  return React.createElement(
+                    "option",
+                    { key: model.id, value: model.id },
+                    model.id + "（" + capsLabel(modelCaps(model)) + "）",
+                  );
+                }),
+              )
+            : React.createElement("input", {
+                type: "text",
+                value: form.model,
+                spellCheck: false,
+                list: "dsh-image-gen-model-options",
+                placeholder: "doubao-seedream-5.5",
+                onChange: function (event) {
+                  var value = event.target.value;
+                  patchForm({ model: value });
+                  loadPrice(value);
+                },
+              }),
           React.createElement(
             "datalist",
             { id: "dsh-image-gen-model-options" },
@@ -803,15 +892,37 @@ window.__ModuleLoader__.load({
         React.createElement(
           "div",
           { className: "dsh-image-gen-field" },
-          React.createElement("label", null, "视频模型"),
-          React.createElement("input", {
-            type: "text",
-            value: form.videoModel,
-            spellCheck: false,
-            placeholder: "doubao-seedance-2.0-fast",
-            onChange: function (event) { patchForm({ videoModel: event.target.value }); },
-          }),
-          React.createElement("small", null, "用于「文生视频 / 图生视频 / 视频生视频」。ModelGo 默认 doubao-seedance-2.0-fast（支持参考视频，最便宜）；留空则用服务商默认的。"),
+          React.createElement("label", null, "视频模型（默认视频模型）"),
+          settingsVideoModels.length > 0
+            ? React.createElement(
+                "select",
+                {
+                  value: form.videoModel,
+                  onChange: function (event) { patchForm({ videoModel: event.target.value }); },
+                },
+                React.createElement("option", { value: "" }, "服务商默认（ModelGo 为 doubao-seedance-2.0-fast）"),
+                settingsVideoModelKnown || form.videoModel === ""
+                  ? null
+                  : React.createElement("option", { value: form.videoModel }, form.videoModel + "（当前值）"),
+                settingsVideoModels.map(function (model) {
+                  return React.createElement(
+                    "option",
+                    { key: model.id, value: model.id },
+                    model.id + "（" + capsLabel(modelCaps(model)) + "）",
+                  );
+                }),
+              )
+            : React.createElement("input", {
+                type: "text",
+                value: form.videoModel,
+                spellCheck: false,
+                placeholder: "doubao-seedance-2.0-fast",
+                onChange: function (event) { patchForm({ videoModel: event.target.value }); },
+              }),
+          React.createElement("small", null, "用于「文生视频 / 图生视频 / 视频生视频」。列表来自当前服务商的 /models 接口，只显示支持视频输出的模型；留空则用服务商默认的。"),
+          settingsRemoteError !== ""
+            ? React.createElement("small", null, "模型列表获取失败：" + settingsRemoteError + "。可先保存配置再点「测试连接」，或临时手填模型名。")
+            : null,
         ),
         React.createElement(
           "div",
@@ -1114,6 +1225,76 @@ window.__ModuleLoader__.load({
       return typeof status === "string" ? status : "";
     }
 
+    function modelCaps(model) {
+      if (model === null || typeof model !== "object") return [];
+      if (Array.isArray(model.caps)) return model.caps;
+      var caps = [];
+      if (model.image === true) {
+        caps.push("t2i");
+        caps.push("i2i");
+      }
+      if (model.video === true) {
+        caps.push("t2v");
+        caps.push("i2v");
+        caps.push("v2v");
+      }
+      return caps;
+    }
+
+    function modelsForCap(models, cap) {
+      var list = Array.isArray(models) ? models : [];
+      return list.filter(function (model) {
+        return (
+          model !== null &&
+          typeof model === "object" &&
+          typeof model.id === "string" &&
+          modelCaps(model).indexOf(cap) >= 0
+        );
+      });
+    }
+
+    function capsLabel(caps) {
+      var names = { t2i: "文生图", i2i: "图生图", t2v: "文生视频", i2v: "图生视频", v2v: "视频生视频" };
+      return (Array.isArray(caps) ? caps : [])
+        .map(function (cap) { return names[cap] || cap; })
+        .join("/");
+    }
+
+    function modelIdIn(list, id) {
+      for (var i = 0; i < list.length; i += 1) {
+        if (list[i] && list[i].id === id) return true;
+      }
+      return false;
+    }
+
+    function durationFromInput(raw, fallback) {
+      var value = Number(raw);
+      if (!isFinite(value) || value <= 0) return fallback;
+      return Math.min(60, Math.max(1, Math.round(value)));
+    }
+
+    function roleText(role) {
+      if (role === "first_frame") return "首帧";
+      if (role === "last_frame") return "尾帧";
+      if (role === "reference_image") return "参考图";
+      if (role === "reference_video") return "参考视频";
+      if (role === "reference_audio") return "参考音频";
+      return typeof role === "string" ? role : "";
+    }
+
+    function refsSummary(refs) {
+      if (!Array.isArray(refs) || refs.length === 0) return "";
+      return refs
+        .map(function (ref) {
+          if (ref === null || ref === undefined) return "";
+          var role = ref.role ? roleText(ref.role) : "";
+          var name = ref.name || ref.assetId || ref.path || "";
+          return role !== "" ? role + "：" + name : name;
+        })
+        .filter(function (line) { return line !== ""; })
+        .join("\n");
+    }
+
     function shortTime(ts) {
       if (typeof ts !== "number" || !isFinite(ts)) return "";
       try {
@@ -1259,6 +1440,7 @@ window.__ModuleLoader__.load({
             isVideo
               ? React.createElement("button", { type: "button", className: "dmg-link", onClick: function () { props.onUseVideo(asset); } }, "参考此视频")
               : null,
+            React.createElement("button", { type: "button", className: "dmg-link", onClick: function () { if (props.onDetail) props.onDetail(asset); } }, "详情"),
             React.createElement("button", { type: "button", className: "dmg-link", onClick: function () { props.onArchive(asset, asset.archived !== true); } }, asset.archived === true ? "恢复" : "归档"),
             React.createElement("button", { type: "button", className: "dmg-link", onClick: function () { props.onReveal(asset); } }, "打开位置"),
             React.createElement("button", { type: "button", className: "dmg-link danger", onClick: function () { props.onDelete(asset); } }, "删除"),
@@ -1370,6 +1552,24 @@ window.__ModuleLoader__.load({
       var showArchivedPair = React.useState(false);
       var showArchived = showArchivedPair[0];
       var setShowArchived = showArchivedPair[1];
+      var remoteModelsPair = React.useState([]);
+      var remoteModels = remoteModelsPair[0];
+      var setRemoteModels = remoteModelsPair[1];
+      var remoteModelsErrorPair = React.useState("");
+      var remoteModelsError = remoteModelsErrorPair[0];
+      var setRemoteModelsError = remoteModelsErrorPair[1];
+      var lastImagePair = React.useState(null);
+      var lastImage = lastImagePair[0];
+      var setLastImage = lastImagePair[1];
+      var lastVideoPair = React.useState(null);
+      var lastVideo = lastVideoPair[0];
+      var setLastVideo = lastVideoPair[1];
+      var detailPair = React.useState(null);
+      var detail = detailPair[0];
+      var setDetail = detailPair[1];
+      var pendingKindPair = React.useState("");
+      var pendingKind = pendingKindPair[0];
+      var setPendingKind = pendingKindPair[1];
       var imgPair = React.useState({ mode: "t2i", prompt: "", size: "", model: "", refs: [] });
       var img = imgPair[0];
       var setImg = imgPair[1];
@@ -1418,6 +1618,23 @@ window.__ModuleLoader__.load({
           });
       }
 
+      function reloadRemoteModels() {
+        return getJson(REMOTE_MODELS_PATH)
+          .then(function (body) {
+            if (body !== null && body !== undefined && body.ok === true) {
+              setRemoteModels(Array.isArray(body.models) ? body.models : []);
+              setRemoteModelsError("");
+            } else {
+              setRemoteModelsError((body !== null && body !== undefined && body.error) || "获取模型列表失败");
+            }
+            return body;
+          })
+          .catch(function () {
+            setRemoteModelsError("获取模型列表失败");
+            return null;
+          });
+      }
+
       React.useEffect(function () {
         var cancelled = false;
         getJson(CONFIG_PATH)
@@ -1429,6 +1646,7 @@ window.__ModuleLoader__.load({
           });
         reloadAssets();
         reloadTasks();
+        reloadRemoteModels();
         return function () {
           cancelled = true;
         };
@@ -1545,6 +1763,8 @@ window.__ModuleLoader__.load({
           return;
         }
         setSubmitting(true);
+        setPendingKind("image");
+        setLastImage(null);
         setNotice({ ok: true, text: img.mode === "i2i" ? "正在图生图…" : "正在生成图片…" });
         var payload = {
           mode: img.mode,
@@ -1552,11 +1772,14 @@ window.__ModuleLoader__.load({
           images: img.mode === "i2i" ? img.refs.map(function (ref) { return refPayload(ref); }) : [],
         };
         if (String(img.size || "").trim() !== "") payload.size = String(img.size).trim();
-        if (String(img.model || "").trim() !== "") payload.model = String(img.model).trim();
+        if (String(img.model || "").trim() !== "" && modelIdIn(modelsForCap(remoteModels, img.mode), img.model)) {
+          payload.model = String(img.model).trim();
+        }
         postJson(GENERATE_PATH, payload)
           .then(function (body) {
             if (body !== null && body !== undefined && body.ok === true && body.asset) {
               setNotice({ ok: true, text: "已生成并入库：" + String(body.asset.prompt || "").slice(0, 60) });
+              setLastImage({ asset: body.asset, prompt: payload.prompt, mode: payload.mode });
               reloadAssets();
             } else {
               setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "生成失败" });
@@ -1566,6 +1789,7 @@ window.__ModuleLoader__.load({
             setNotice({ ok: false, text: "生成失败：无法连接到宿主" });
           })
           .then(function () {
+            setPendingKind("");
             setSubmitting(false);
           });
       }
@@ -1585,6 +1809,8 @@ window.__ModuleLoader__.load({
           return;
         }
         setSubmitting(true);
+        setPendingKind("video");
+        setLastVideo(null);
         setNotice({ ok: true, text: "正在提交视频任务…" });
         var payload = { mode: vid.mode, prompt: String(vid.prompt || "").trim(), images: [] };
         if (vid.mode === "i2v") {
@@ -1595,17 +1821,17 @@ window.__ModuleLoader__.load({
         vid.refImages.forEach(function (ref) {
           payload.images.push(refWithRole(ref, "reference_image"));
         });
-        if (String(vid.model || "").trim() !== "") payload.model = String(vid.model).trim();
+        if (String(vid.model || "").trim() !== "" && modelIdIn(modelsForCap(remoteModels, vid.mode), vid.model)) {
+          payload.model = String(vid.model).trim();
+        }
         if (String(vid.resolution || "").trim() !== "") payload.resolution = String(vid.resolution).trim();
         if (String(vid.ratio || "").trim() !== "") payload.ratio = String(vid.ratio).trim();
-        if (vid.duration !== "" && vid.duration !== null && vid.duration !== undefined) {
-          var duration = Number(vid.duration);
-          if (isFinite(duration) && duration > 0) payload.duration = duration;
-        }
+        payload.duration = durationFromInput(vid.duration, (config && config.videoDuration) || 5);
         postJson(GENERATE_PATH, payload)
           .then(function (body) {
             if (body !== null && body !== undefined && body.ok === true && body.task) {
               setNotice({ ok: true, text: "视频任务已提交（" + mediaStatusText(body.task.status) + "），完成后会自动入库" });
+              setLastVideo({ taskId: body.task.id, prompt: payload.prompt, mode: payload.mode, createdAt: Date.now() });
               reloadTasks();
             } else {
               setNotice({ ok: false, text: (body !== null && body !== undefined && body.error) || "提交失败" });
@@ -1615,6 +1841,7 @@ window.__ModuleLoader__.load({
             setNotice({ ok: false, text: "提交失败：无法连接到宿主" });
           })
           .then(function () {
+            setPendingKind("");
             setSubmitting(false);
           });
       }
@@ -1713,6 +1940,17 @@ window.__ModuleLoader__.load({
           window.removeEventListener("keydown", onKey);
         };
       }, [lightbox, assets, filter, folderFilter, showArchived]);
+
+      React.useEffect(function () {
+        if (detail === null || detail === undefined) return undefined;
+        function onDetailKey(event) {
+          if (event.key === "Escape") setDetail(null);
+        }
+        window.addEventListener("keydown", onDetailKey);
+        return function () {
+          window.removeEventListener("keydown", onDetailKey);
+        };
+      }, [detail]);
 
       React.useEffect(function () {
         if (lightbox === null || lightbox === undefined) return undefined;
@@ -1882,6 +2120,94 @@ window.__ModuleLoader__.load({
         setNotice({ ok: true, text: "已把这段视频设为参考视频" });
       }
 
+      function switchImageMode(mode) {
+        setImg(function (current) {
+          var valid = modelIdIn(modelsForCap(remoteModels, mode), current.model);
+          return Object.assign({}, current, { mode: mode, model: valid ? current.model : "" });
+        });
+      }
+
+      function switchVideoMode(mode) {
+        setVid(function (current) {
+          var valid = modelIdIn(modelsForCap(remoteModels, mode), current.model);
+          return Object.assign({}, current, { mode: mode, model: valid ? current.model : "" });
+        });
+      }
+
+      function openTaskDetail(task) {
+        if (task) setDetail({ kind: "task", id: task.id });
+      }
+
+      function openAssetDetail(asset) {
+        if (asset) setDetail({ kind: "asset", id: asset.id });
+      }
+
+      function closeDetail() {
+        setDetail(null);
+      }
+
+      function reuseTask(task) {
+        if (task === null || task === undefined) return;
+        var params = task.params || {};
+        setVid(function (current) {
+          return Object.assign({}, current, {
+            mode: task.mode || current.mode,
+            prompt: task.prompt || "",
+            model: task.model || "",
+            resolution: params.resolution || "",
+            ratio: params.ratio || "",
+            duration: params.duration || "",
+          });
+        });
+        setDetail(null);
+        setTab("video");
+        setNotice({ ok: true, text: "已把这条任务的提示词和参数填回「生视频」表单，可以改完再生成" });
+      }
+
+      function reuseAssetPrompt(asset) {
+        if (asset === null || asset === undefined) return;
+        if (asset.kind === "video") {
+          setVid(function (current) {
+            return Object.assign({}, current, {
+              prompt: asset.prompt || "",
+              model: asset.model || current.model,
+              resolution: asset.resolution || current.resolution,
+              ratio: asset.ratio || current.ratio,
+              duration: asset.duration || current.duration,
+            });
+          });
+          setTab("video");
+        } else {
+          setImg(function (current) {
+            return Object.assign({}, current, {
+              prompt: asset.prompt || "",
+              model: asset.model || current.model,
+              size: asset.size || current.size,
+            });
+          });
+          setTab("image");
+        }
+        setDetail(null);
+        setNotice({ ok: true, text: "已把这条素材的提示词和参数填回表单，可以改完再生成" });
+      }
+
+      function editLastImage() {
+        if (lastImage === null || lastImage === undefined || !lastImage.asset) return;
+        var asset = lastImage.asset;
+        setImg(function (current) {
+          var exists = false;
+          for (var i = 0; i < current.refs.length; i += 1) {
+            if (current.refs[i] && current.refs[i].assetId === asset.id) exists = true;
+          }
+          return Object.assign({}, current, {
+            mode: "i2i",
+            prompt: lastImage.prompt || current.prompt,
+            refs: exists || current.refs.length >= MAX_IMAGE_REFS ? current.refs : current.refs.concat([assetToRef(asset)]),
+          });
+        });
+        setNotice({ ok: true, text: "已把这张图设为参考图，提示词也填回输入框了；改一改再点「生成图片」" });
+      }
+
       var activeTasks = tasks.filter(function (task) {
         return task && isTaskActive(task.status);
       });
@@ -1997,11 +2323,95 @@ window.__ModuleLoader__.load({
             type: "button",
             className: "dmg-chip",
             "data-on": img.mode === pair[0] ? "1" : "0",
-            onClick: function () { setImg(Object.assign({}, img, { mode: pair[0] })); },
+            onClick: function () { switchImageMode(pair[0]); },
           },
           pair[1],
         );
       });
+
+      var imgCap = img.mode === "i2i" ? "i2i" : "t2i";
+      var imgModelList = modelsForCap(remoteModels, imgCap);
+      var imgModelControl =
+        imgModelList.length > 0
+          ? React.createElement(
+              "select",
+              {
+                className: "dmg-select",
+                value: modelIdIn(imgModelList, img.model) ? img.model : "",
+                onChange: function (event) { setImg(Object.assign({}, img, { model: event.target.value })); },
+              },
+              React.createElement(
+                "option",
+                { value: "" },
+                "默认：" + ((config !== null && config !== undefined && config.model) || "服务商默认"),
+              ),
+              imgModelList.map(function (model) {
+                return React.createElement("option", { key: model.id, value: model.id }, model.id);
+              }),
+            )
+          : React.createElement("input", {
+              className: "dmg-input",
+              placeholder: (config !== null && config !== undefined && config.model) || "doubao-seedream-5.5",
+              value: img.model,
+              onChange: function (event) { setImg(Object.assign({}, img, { model: event.target.value })); },
+            });
+
+      var imagePendingEl =
+        pendingKind === "image"
+          ? React.createElement(
+              "div",
+              { className: "dmg-result", "data-kind": "image-pending" },
+              React.createElement(
+                "div",
+                { className: "dmg-result-head" },
+                React.createElement("span", { className: "dmg-status-chip", "data-state": "running" }, "生成中"),
+                React.createElement("span", { className: "dmg-result-title" }, img.mode === "i2i" ? "正在图生图…" : "正在生成图片…"),
+              ),
+              React.createElement("div", { className: "dmg-progress" }, React.createElement("i", null)),
+              React.createElement("div", { className: "dmg-result-prompt" }, img.prompt || ""),
+              React.createElement("span", { className: "dmg-muted" }, "通常几秒到半分钟；完成后结果会显示在这里，可直接继续修改。"),
+            )
+          : null;
+
+      var imageResultEl = null;
+      if (lastImage !== null && lastImage !== undefined && lastImage.asset) {
+        var liAsset = lastImage.asset;
+        var liMeta = [];
+        if (liAsset.mode) liMeta.push(mediaModeText(liAsset.mode));
+        if (liAsset.model) liMeta.push(liAsset.model);
+        if (liAsset.size) liMeta.push(liAsset.size);
+        if (liAsset.cost) liMeta.push("约 ¥" + Number(liAsset.cost).toFixed(2));
+        imageResultEl = React.createElement(
+          "div",
+          { className: "dmg-result", "data-kind": "image" },
+          React.createElement(
+            "div",
+            { className: "dmg-result-head" },
+            React.createElement("span", { className: "dmg-status-chip", "data-state": "succeeded" }, "已完成"),
+            React.createElement("span", { className: "dmg-result-title" }, "生成结果"),
+            liMeta.length > 0 ? React.createElement("span", { className: "dmg-muted" }, liMeta.join(" · ")) : null,
+          ),
+          React.createElement(
+            "div",
+            { className: "dmg-result-media" },
+            React.createElement("img", {
+              src: liAsset.url,
+              alt: liAsset.prompt || "生成结果",
+              style: { cursor: "zoom-in" },
+              onClick: function () { openLightbox(liAsset); },
+            }),
+          ),
+          React.createElement("div", { className: "dmg-result-prompt" }, liAsset.prompt || lastImage.prompt || ""),
+          React.createElement(
+            "div",
+            { className: "dmg-result-actions" },
+            React.createElement("button", { type: "button", className: "dmg-btn primary", onClick: editLastImage }, "继续修改这张图"),
+            React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { makeVideoFromAsset(liAsset); } }, "做成视频"),
+            React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { openAssetDetail(liAsset); } }, "查看详情"),
+            React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { revealTarget({ id: liAsset.id }); } }, "打开位置"),
+          ),
+        );
+      }
 
       var imagePanel = React.createElement(
         "section",
@@ -2046,15 +2456,7 @@ window.__ModuleLoader__.load({
               onChange: function (event) { setImg(Object.assign({}, img, { size: event.target.value })); },
             }),
           ),
-          field(
-            "模型",
-            React.createElement("input", {
-              className: "dmg-input",
-              placeholder: config !== null && config !== undefined && config.model ? config.model : "doubao-seedream-5.5",
-              value: img.model,
-              onChange: function (event) { setImg(Object.assign({}, img, { model: event.target.value })); },
-            }),
-          ),
+          field("模型", imgModelControl),
           React.createElement(
             "datalist",
             { id: "dmg-size-list" },
@@ -2068,6 +2470,11 @@ window.__ModuleLoader__.load({
             submitting ? "生成中…" : "生成图片",
           ),
         ),
+        remoteModelsError !== ""
+          ? React.createElement("span", { className: "dmg-muted" }, "模型列表获取失败：" + remoteModelsError + "，可以手填模型名")
+          : null,
+        imagePendingEl,
+        imageResultEl,
       );
 
       /* ---------- video panel ---------- */
@@ -2079,11 +2486,123 @@ window.__ModuleLoader__.load({
             type: "button",
             className: "dmg-chip",
             "data-on": vid.mode === pair[0] ? "1" : "0",
-            onClick: function () { setVid(Object.assign({}, vid, { mode: pair[0] })); },
+            onClick: function () { switchVideoMode(pair[0]); },
           },
           pair[1],
         );
       });
+
+      var vidCap = vid.mode === "v2v" ? "v2v" : vid.mode === "i2v" ? "i2v" : "t2v";
+      var vidModelList = modelsForCap(remoteModels, vidCap);
+      var vidModelControl =
+        vidModelList.length > 0
+          ? React.createElement(
+              "select",
+              {
+                className: "dmg-select",
+                value: modelIdIn(vidModelList, vid.model) ? vid.model : "",
+                onChange: function (event) { setVid(Object.assign({}, vid, { model: event.target.value })); },
+              },
+              React.createElement(
+                "option",
+                { value: "" },
+                "默认：" + ((config !== null && config !== undefined && config.videoModel) || "服务商默认"),
+              ),
+              vidModelList.map(function (model) {
+                return React.createElement("option", { key: model.id, value: model.id }, model.id);
+              }),
+            )
+          : React.createElement("input", {
+              className: "dmg-input",
+              placeholder: config !== null && config !== undefined && config.videoModel ? config.videoModel : "doubao-seedance-2.0-fast",
+              value: vid.model,
+              onChange: function (event) { setVid(Object.assign({}, vid, { model: event.target.value })); },
+            });
+
+      var durationPresets = [5, 8, 10, 15, 30].map(function (seconds) {
+        return React.createElement(
+          "button",
+          {
+            key: seconds,
+            type: "button",
+            className: "dmg-chip",
+            "data-on": String(durationFromInput(vid.duration, (config && config.videoDuration) || 5)) === String(seconds) ? "1" : "0",
+            onClick: function () { setVid(Object.assign({}, vid, { duration: String(seconds) })); },
+          },
+          seconds + "s",
+        );
+      });
+
+      var lastVideoTask = null;
+      if (lastVideo !== null && lastVideo !== undefined && lastVideo.taskId) {
+        for (var lvi = 0; lvi < tasks.length; lvi += 1) {
+          if (tasks[lvi] && tasks[lvi].id === lastVideo.taskId) lastVideoTask = tasks[lvi];
+        }
+      }
+      var lastVideoEl = null;
+      if (lastVideoTask !== null) {
+        var lvParams = lastVideoTask.params || {};
+        var lvMeta = [];
+        if (lastVideoTask.model) lvMeta.push(lastVideoTask.model);
+        if (lvParams.resolution) lvMeta.push(lvParams.resolution);
+        if (lvParams.duration) lvMeta.push(lvParams.duration + "s");
+        if (lvParams.ratio) lvMeta.push(lvParams.ratio);
+        var lvAsset = null;
+        if (lastVideoTask.assetId) {
+          for (var lvj = 0; lvj < assets.length; lvj += 1) {
+            if (assets[lvj] && assets[lvj].id === lastVideoTask.assetId) lvAsset = assets[lvj];
+          }
+        }
+        lastVideoEl = React.createElement(
+          "div",
+          { className: "dmg-result", "data-kind": "video" },
+          React.createElement(
+            "div",
+            { className: "dmg-result-head" },
+            React.createElement("span", { className: "dmg-status-chip", "data-state": lastVideoTask.status }, mediaStatusText(lastVideoTask.status)),
+            React.createElement("span", { className: "dmg-result-title" }, "最近提交的视频"),
+            lvMeta.length > 0 ? React.createElement("span", { className: "dmg-muted" }, lvMeta.join(" · ")) : null,
+          ),
+          lvAsset !== null
+            ? React.createElement(
+                "div",
+                { className: "dmg-result-media" },
+                React.createElement("video", {
+                  src: lvAsset.url,
+                  controls: true,
+                  playsInline: true,
+                  preload: "metadata",
+                  style: { maxWidth: "100%", borderRadius: "10px" },
+                }),
+              )
+            : null,
+          React.createElement("div", { className: "dmg-result-prompt" }, lastVideoTask.prompt || lastVideo.prompt || ""),
+          lastVideoTask.error ? React.createElement("div", { className: "dmg-task-error" }, String(lastVideoTask.error)) : null,
+          React.createElement(
+            "div",
+            { className: "dmg-result-actions" },
+            React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { openTaskDetail(lastVideoTask); } }, "查看详情"),
+            isTaskActive(lastVideoTask.status)
+              ? React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { cancelTask(lastVideoTask); } }, "取消")
+              : null,
+          ),
+        );
+      }
+
+      var videoPendingEl =
+        pendingKind === "video"
+          ? React.createElement(
+              "div",
+              { className: "dmg-result", "data-kind": "video-pending" },
+              React.createElement(
+                "div",
+                { className: "dmg-result-head" },
+                React.createElement("span", { className: "dmg-status-chip", "data-state": "running" }, "提交中"),
+                React.createElement("span", { className: "dmg-result-title" }, "正在提交视频任务…"),
+              ),
+              React.createElement("div", { className: "dmg-progress" }, React.createElement("i", null)),
+            )
+          : null;
 
       var vidRefs = React.createElement(
         "div",
@@ -2149,15 +2668,7 @@ window.__ModuleLoader__.load({
         React.createElement(
           "div",
           { className: "dmg-row" },
-          field(
-            "模型",
-            React.createElement("input", {
-              className: "dmg-input",
-              placeholder: config !== null && config !== undefined && config.videoModel ? config.videoModel : "doubao-seedance-2.0-fast",
-              value: vid.model,
-              onChange: function (event) { setVid(Object.assign({}, vid, { model: event.target.value })); },
-            }),
-          ),
+          field("模型", vidModelControl),
           field(
             "分辨率",
             React.createElement(
@@ -2203,6 +2714,18 @@ window.__ModuleLoader__.load({
             submitting ? "提交中…" : "生成视频",
           ),
         ),
+        React.createElement(
+          "div",
+          { className: "dmg-duration-presets" },
+          React.createElement("span", { className: "dmg-muted" }, "常用时长："),
+          durationPresets,
+          React.createElement("span", { className: "dmg-muted" }, "也可以直接填 1–60 的秒数；模型支持的上限不同，超了会被服务商拒绝。"),
+        ),
+        remoteModelsError !== ""
+          ? React.createElement("span", { className: "dmg-muted" }, "模型列表获取失败：" + remoteModelsError + "，可以手填模型名")
+          : null,
+        videoPendingEl,
+        lastVideoEl,
         React.createElement("span", { className: "dmg-muted" }, "视频生成通常需要 1–5 分钟，提交后可以切到别的页面，任务会在后台继续，完成后自动入库。费用以服务商账单为准。"),
       );
 
@@ -2238,13 +2761,14 @@ window.__ModuleLoader__.load({
                     task.error ? React.createElement("div", { className: "dmg-task-error" }, String(task.error)) : null,
                     task.lastError && !task.error ? React.createElement("div", { className: "dmg-task-error" }, String(task.lastError)) : null,
                   ),
-                  active
-                    ? React.createElement(
-                        "div",
-                        { className: "dmg-task-actions" },
-                        React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { cancelTask(task); } }, "取消"),
-                      )
-                    : null,
+                  React.createElement(
+                    "div",
+                    { className: "dmg-task-actions" },
+                    React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { openTaskDetail(task); } }, "查看详情"),
+                    active
+                      ? React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { cancelTask(task); } }, "取消")
+                      : null,
+                  ),
                 );
               }),
             );
@@ -2406,6 +2930,7 @@ window.__ModuleLoader__.load({
                   onMakeVideo: makeVideoFromAsset,
                   onUseVideo: applyAssetAsVideo,
                   onPreview: openLightbox,
+                  onDetail: openAssetDetail,
                   onMove: moveAsset,
                   onArchive: archiveAsset,
                   onReveal: function (target) { revealTarget({ id: target.id }); },
@@ -2553,6 +3078,136 @@ window.__ModuleLoader__.load({
         }
       }
 
+      var detailEl = null;
+      if (detail !== null && detail !== undefined) {
+        var dtTask = null;
+        var dtAsset = null;
+        var dtk = 0;
+        if (detail.kind === "task") {
+          for (dtk = 0; dtk < tasks.length; dtk += 1) {
+            if (tasks[dtk] && tasks[dtk].id === detail.id) dtTask = tasks[dtk];
+          }
+        } else {
+          for (dtk = 0; dtk < assets.length; dtk += 1) {
+            if (assets[dtk] && assets[dtk].id === detail.id) dtAsset = assets[dtk];
+          }
+        }
+        var dtRows = [];
+        var dtTitle = "详情";
+        var dtPrompt = "";
+        var dtMedia = null;
+        var dtActions = [];
+        if (dtTask !== null) {
+          var dtParams = dtTask.params || {};
+          dtTitle = "视频任务详情";
+          dtPrompt = dtTask.prompt || "";
+          dtRows.push(["状态", mediaStatusText(dtTask.status) + "（" + String(dtTask.status || "") + "）"]);
+          dtRows.push(["类型", mediaModeText(dtTask.mode)]);
+          dtRows.push(["模型", dtTask.model || "—"]);
+          if (dtParams.resolution) dtRows.push(["分辨率", String(dtParams.resolution)]);
+          if (dtParams.ratio) dtRows.push(["比例", String(dtParams.ratio)]);
+          if (dtParams.duration) dtRows.push(["时长", String(dtParams.duration) + " 秒"]);
+          if (dtTask.provider) dtRows.push(["服务商", String(dtTask.provider)]);
+          if (dtTask.createdAt) dtRows.push(["提交时间", shortTime(dtTask.createdAt)]);
+          if (dtTask.finishedAt) dtRows.push(["完成时间", shortTime(dtTask.finishedAt)]);
+          if (dtTask.refs && dtTask.refs.length > 0) dtRows.push(["参考素材", refsSummary(dtTask.refs)]);
+          if (dtTask.error) dtRows.push(["错误", String(dtTask.error)]);
+          else if (dtTask.lastError) dtRows.push(["最近错误", String(dtTask.lastError)]);
+          if (dtTask.providerTaskId) dtRows.push(["任务 ID", String(dtTask.providerTaskId)]);
+          dtActions.push(React.createElement("button", { type: "button", className: "dmg-btn primary", onClick: function () { reuseTask(dtTask); } }, "复用这条任务的参数"));
+          if (dtTask.assetId) {
+            dtActions.push(React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { openAssetDetail({ id: dtTask.assetId }); } }, "查看素材"));
+          }
+        } else if (dtAsset !== null) {
+          dtTitle = dtAsset.kind === "video" ? "视频素材详情" : "图片素材详情";
+          dtPrompt = dtAsset.prompt || "";
+          dtRows.push(["类型", dtAsset.kind === "video" ? "视频" : "图片"]);
+          if (dtAsset.mode) dtRows.push(["生成方式", mediaModeText(dtAsset.mode)]);
+          if (dtAsset.model) dtRows.push(["模型", dtAsset.model]);
+          if (dtAsset.provider) dtRows.push(["服务商", dtAsset.provider]);
+          if (dtAsset.size) dtRows.push(["尺寸", dtAsset.size]);
+          if (dtAsset.width && dtAsset.height) dtRows.push(["像素", dtAsset.width + " × " + dtAsset.height]);
+          if (dtAsset.resolution) dtRows.push(["分辨率", dtAsset.resolution]);
+          if (dtAsset.ratio) dtRows.push(["比例", dtAsset.ratio]);
+          if (dtAsset.duration) dtRows.push(["时长", dtAsset.duration + " 秒"]);
+          if (dtAsset.cost) dtRows.push(["费用", "约 ¥" + Number(dtAsset.cost).toFixed(2) + (dtAsset.billing ? "（" + dtAsset.billing + "）" : "")]);
+          if (dtAsset.bytes) dtRows.push(["大小", (dtAsset.bytes / 1024 / 1024).toFixed(2) + " MB"]);
+          if (dtAsset.createdAt) dtRows.push(["创建时间", shortTime(dtAsset.createdAt)]);
+          if (dtAsset.refs && dtAsset.refs.length > 0) dtRows.push(["参考素材", refsSummary(dtAsset.refs)]);
+          var dtFolderName = "未分类";
+          for (var dtf = 0; dtf < folders.length; dtf += 1) {
+            if (folders[dtf] && folders[dtf].id === dtAsset.folderId) dtFolderName = folders[dtf].name;
+          }
+          dtRows.push(["文件夹", dtFolderName]);
+          dtRows.push(["归档", dtAsset.archived === true ? "已归档" : "否"]);
+          if (dtAsset.file) dtRows.push(["文件", dtAsset.file]);
+          dtMedia =
+            dtAsset.kind === "video"
+              ? React.createElement(
+                  "div",
+                  { className: "dmg-detail-media" },
+                  React.createElement("video", { src: dtAsset.url, controls: true, playsInline: true, preload: "metadata" }),
+                )
+              : React.createElement(
+                  "div",
+                  { className: "dmg-detail-media" },
+                  React.createElement("img", {
+                    src: dtAsset.url,
+                    alt: dtAsset.prompt || "素材",
+                    style: { cursor: "zoom-in" },
+                    onClick: function () { closeDetail(); openLightbox(dtAsset); },
+                  }),
+                );
+          dtActions.push(React.createElement("button", { type: "button", className: "dmg-btn primary", onClick: function () { reuseAssetPrompt(dtAsset); } }, "复用提示词和参数"));
+          if (dtAsset.kind !== "video") {
+            dtActions.push(React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { closeDetail(); applyAssetAsImage(dtAsset); } }, "图生图"));
+            dtActions.push(React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { closeDetail(); makeVideoFromAsset(dtAsset); } }, "做成视频"));
+          } else {
+            dtActions.push(React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { closeDetail(); applyAssetAsVideo(dtAsset); } }, "参考此视频"));
+          }
+          dtActions.push(React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: function () { revealTarget({ id: dtAsset.id }); } }, "打开位置"));
+        }
+        if (dtTask !== null || dtAsset !== null) {
+          detailEl = React.createElement(
+            "div",
+            {
+              className: "dmg-modal",
+              role: "dialog",
+              "aria-modal": "true",
+              onClick: function (event) {
+                if (event.target === event.currentTarget) closeDetail();
+              },
+            },
+            React.createElement(
+              "div",
+              { className: "dmg-modal-panel dmg-detail-panel" },
+              React.createElement(
+                "div",
+                { className: "dmg-modal-head" },
+                React.createElement("div", { className: "dmg-modal-title" }, dtTitle),
+                React.createElement("button", { type: "button", className: "dmg-btn ghost", onClick: closeDetail }, "关闭"),
+              ),
+              dtMedia,
+              React.createElement("div", { className: "dmg-detail-key" }, "完整提示词"),
+              React.createElement("div", { className: "dmg-detail-prompt" }, dtPrompt || "（无提示词）"),
+              React.createElement(
+                "div",
+                { className: "dmg-detail-grid" },
+                dtRows.map(function (row) {
+                  return React.createElement(
+                    "div",
+                    { key: "row-" + row[0], style: { display: "contents" } },
+                    React.createElement("div", { className: "dmg-detail-key" }, row[0]),
+                    React.createElement("div", { className: "dmg-detail-val" }, row[1]),
+                  );
+                }),
+              ),
+              React.createElement("div", { className: "dmg-result-actions" }, dtActions),
+            ),
+          );
+        }
+      }
+
       var pickerEl =
         picker === null || picker === undefined
           ? null
@@ -2564,7 +3219,8 @@ window.__ModuleLoader__.load({
             });
       var overlayOpen =
         (lightbox !== null && lightbox !== undefined) ||
-        (picker !== null && picker !== undefined);
+        (picker !== null && picker !== undefined) ||
+        (detail !== null && detail !== undefined);
 
       return React.createElement(
         React.Fragment,
@@ -2589,6 +3245,7 @@ window.__ModuleLoader__.load({
             }),
           ),
         ),
+        detailEl,
         pickerEl,
         lightboxEl,
       );

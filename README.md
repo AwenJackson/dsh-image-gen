@@ -82,9 +82,13 @@ dsh plugin --profile web add -w https://github.com/AwenJackson/dsh-image-gen/rel
 
 侧栏点 **媒体工作台**，页面有 3 个 tab：
 
-- **生图**：文生图 / 图生图切换；参考图可从本地上传（拖拽或选择文件）或从素材库挑；可填尺寸、模型、存放位置；提交后结果进素材库。
-- **生视频**：文生视频 / 图生视频 / 视频生视频切换；图生视频可给首帧、尾帧和参考图，视频生视频给参考视频和参考图；可填分辨率、比例、时长、模型。任务异步执行，页面下方显示任务队列与进度，可取消。
-- **素材库**：卡片网格。每张卡片可「图生图」「做成视频」（带着素材跳到对应 tab 的参考位）、切换所属文件夹、归档 / 恢复、打开位置、删除。顶部有文件夹筛选（新建文件夹、重命名、删除）、类型筛选（全部 / 图片 / 视频）、归档箱、刷新。点图片可放大预览：上一张 / 下一张、缩小 / 放大（1x–3x）、原图、打开位置、归档 / 恢复、关闭（Esc / ← / → 也可用，点图片以外的区域也会关闭）。
+- **生图**：文生图 / 图生图切换；参考图可从本地上传（拖拽或选择文件）或从素材库挑；可填尺寸、模型、存放位置；提交后显示生成进度，完成后在下方给出结果卡（预览、模型、尺寸、费用、提示词），可「继续修改这张图」「做成视频」「查看详情」「打开位置」。
+- **生视频**：文生视频 / 图生视频 / 视频生视频切换；图生视频可给首帧、尾帧和参考图，视频生视频给参考视频和参考图；可填分辨率、比例、时长、模型。时长可点常用值（5 / 8 / 10 / 15 / 30 秒）或手填 1–60 秒。任务异步执行，页面下方显示最近一次结果与任务队列，可取消、可看详情。
+- **素材库**：卡片网格。每张卡片可「图生图」「做成视频」（带着素材跳到对应 tab 的参考位）、「详情」（完整提示词、参数、参考素材、文件路径）、切换所属文件夹、归档 / 恢复、打开位置、删除。顶部有文件夹筛选（新建文件夹、重命名、删除）、类型筛选（全部 / 图片 / 视频）、归档箱、刷新。点图片可放大预览：上一张 / 下一张、缩小 / 放大（1x–3x）、原图、打开位置、归档 / 恢复、关闭（Esc / ← / → 也可用，点图片以外的区域也会关闭）。
+
+**模型下拉**：工作台和设置页的模型字段会从服务商的 `/models` 接口（用当前 API Key）实时拉取模型列表，并按能力过滤——文生图只列支持文生图的模型，图生图只列支持图生图的模型，文生视频 / 图生视频 / 视频生视频同理。服务商没有返回模态信息时，回退到按模型名判断；拉取失败时可以手填模型名。
+
+**详情与复用**：任务和素材的「查看详情」弹框展示完整提示词（不截断）、模型、参数、参考素材、任务 ID、费用等；「复用这条任务的参数」/「复用提示词和参数」把内容填回对应的生图 / 生视频表单，便于二次修改。
 
 #### 工具
 
@@ -306,9 +310,13 @@ The switch is per session and held in memory: a new conversation starts with it 
 
 Click **媒体工作台** in the sidebar. Three tabs:
 
-- **生图 (image)**: text-to-image / image-to-image; references can be uploaded from disk or picked from the library; size, model and output path are editable.
-- **生视频 (video)**: text-to-video / image-to-video / video-to-video; image-to-video takes a first frame, last frame and reference images, video-to-video takes a reference video plus reference images; resolution, ratio, duration and model are editable. Tasks run asynchronously with a queue and progress bar, and can be cancelled.
-- **素材库 (library)**: a card grid. Each card can "图生图" / "做成视频" (jumps to the tab with the asset pre-filled as a reference), change folder, archive / restore, reveal in folder, or delete. The header has folder filters (create, rename, delete), type filters (all / image / video), the archive box and refresh. Clicking an image opens a lightbox: previous / next, zoom out / in (1x–3x), original, reveal, archive / restore, close (Esc, ← / → work too, and clicking anywhere outside the image closes it).
+- **生图 (image)**: text-to-image / image-to-image; references can be uploaded from disk or picked from the library; size, model and output path are editable. After submitting, a progress line appears and the result card lands below it (preview, model, size, cost, prompt) with "继续修改这张图" / "做成视频" / "查看详情" / "打开位置".
+- **生视频 (video)**: text-to-video / image-to-video / video-to-video; image-to-video takes a first frame, last frame and reference images, video-to-video takes a reference video plus reference images; resolution, ratio, duration and model are editable. Duration can be picked from the common presets (5 / 8 / 10 / 15 / 30 s) or typed in (1–60 s). Tasks run asynchronously with a latest-result card, a queue, progress and cancel.
+- **素材库 (library)**: a card grid. Each card can "图生图" / "做成视频" (jumps to the tab with the asset pre-filled as a reference), open "详情" (full prompt, parameters, references, file path), change folder, archive / restore, reveal in folder, or delete. The header has folder filters (create, rename, delete), type filters (all / image / video), the archive box and refresh. Clicking an image opens a lightbox: previous / next, zoom out / in (1x–3x), original, reveal, archive / restore, close (Esc, ← / → work too, and clicking anywhere outside the image closes it).
+
+**Model pickers**: the model fields in the workbench and in settings fetch the model list from the provider's `/models` API with the configured API key and filter it by capability — text-to-image only lists models that support text-to-image, image-to-image only lists image-to-image models, and the same for text-to-video / image-to-video / video-to-video. When the provider returns no modality metadata the plugin falls back to matching model names; if the fetch fails, the field accepts a typed model name.
+
+**Details & reuse**: the "查看详情" dialogs on tasks and assets show the full, untruncated prompt, model, parameters, references, task id and cost. "复用这条任务的参数" / "复用提示词和参数" fills the values back into the matching image or video form for another pass.
 
 #### Tools
 

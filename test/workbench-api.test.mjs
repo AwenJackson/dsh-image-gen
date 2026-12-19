@@ -336,7 +336,7 @@ test('GET /remote-models maps output_modalities into image/video flags', async (
     return jsonResponse(200, {
       data: [
         { id: 'doubao-seedream-5.5', output_modalities: ['image'] },
-        { id: 'doubao-seedance-2.0-fast', output_modalities: ['video'] },
+        { id: 'doubao-seedance-2.0-fast', output_modalities: ['video'], input_modalities: ['text'] },
       ],
     })
   }
@@ -349,6 +349,9 @@ test('GET /remote-models maps output_modalities into image/video flags', async (
     assert.equal(image.video, false)
     assert.equal(video.video, true)
     assert.equal(video.image, false)
+    assert.ok(image.caps.includes('t2i'))
+    assert.ok(image.caps.includes('i2i'))
+    assert.deepEqual(video.caps, ['t2v'])
   } finally {
     globalThis.fetch = before
   }

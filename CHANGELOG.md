@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Added
+- **Capability-aware model pickers.** `/remote-models` now returns a `caps` list (`t2i` / `i2i` / `t2v` / `i2v` / `v2v`) derived from the provider's `input_modalities` / `output_modalities` (falling back to model-name heuristics when the API has no modality metadata). The workbench image/video model fields and the settings page turn into dropdowns that list only the models supporting the active mode; when the list cannot be fetched the field stays a text input.
+- **Result areas.** After generating, the image tab shows a result card (preview, model, size, cost, prompt) with "继续修改这张图" / "做成视频" / "查看详情" / "打开位置"; the video tab shows the latest result next to the task queue, and every task has "查看详情".
+- **Task and asset details.** Detail modals show the full prompt (no line clamp), model, parameters, references, task id, cost and media; "复用这条任务的参数" / "复用提示词和参数" fills the values back into the matching form.
+- **Duration presets.** 5 / 8 / 10 / 15 / 30 s buttons next to the video duration field, which also accepts a custom value (1–60 s).
+
+### Fixed
+- The asset detail modal clipped the prompt to one line because the flex container shrank it; `.dmg-detail-prompt` / `.dmg-detail-media` no longer shrink.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added

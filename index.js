@@ -485,6 +485,29 @@ function isImageModelName(name) {
   return /seedream|image|dall-?e|flux|midjourney|imagen|banana|gpt-image|hunyuan|kolors|wanx|t2i|stable|sd[0-9]|logo/i.test(name)
 }
 
+/**
+ * 把官方 /models 的输入/输出模态折算成工作台的能力标签：
+ *   t2i 文生图 / i2i 图生图 / t2v 文生视频 / i2v 图生视频 / v2v 视频生视频
+ * 接口没给模态时退回模型名猜测（宁可多列，不要把模型过滤没）。
+ */
+function modelCapabilities(id, outputs, inputs) {
+  const norm = (list) =>
+    (Array.isArray(list) ? list : []).map((item) => String(item).toLowerCase().replace(/s$/, ''))
+  const outs = norm(outputs)
+  const ins = norm(inputs)
+  const image = outs.length > 0 ? outs.includes('image') : isImageModelName(id)
+  const video = outs.length > 0 ? outs.includes('video') : isVideoModelName(id)
+  const known = ins.length > 0
+  const accepts = (kind) => !known || ins.includes(kind)
+  const caps = []
+  if (image && accepts('text')) caps.push('t2i')
+  if (image && accepts('image')) caps.push('i2i')
+  if (video && accepts('text')) caps.push('t2v')
+  if (video && accepts('image')) caps.push('i2v')
+  if (video && accepts('video')) caps.push('v2v')
+  return { image, video, caps }
+}
+
 function unquoteYaml(value) {
   const text = String(value ?? '').trim()
   if (text.startsWith("'") && text.endsWith("'")) return text.slice(1, -1).replace(/''/g, "'")
@@ -2509,10 +2532,12 @@ function registerRoutes(ctx) {
                       ? model.output
                       : []
                   const ins = Array.isArray(model?.input_modalities) ? model.input_modalities : []
+                  const caps = modelCapabilities(id, outs, ins)
                   models.push({
                     id,
-                    image: outs.includes('image') || isImageModelName(id),
-                    video: outs.includes('video') || isVideoModelName(id),
+                    image: caps.image,
+                    video: caps.video,
+                    caps: caps.caps,
                     inputs: ins,
                     outputs: outs,
                   })
@@ -2651,4 +2676,4 @@ export function apply(ctx) {
 export default { name, apply }
 
 /* Exported for the smoke tests in _market-tmp; DSH only consumes name/apply/default. */
-export { parseProviders, pickPrice, readDshProviders }
+export { parseProviders, pickPrice, readDshProviders, modelCapabilities }
