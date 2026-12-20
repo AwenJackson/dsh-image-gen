@@ -3,7 +3,7 @@
 All notable changes to `dsh-image-gen` are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-20
 
 ### Added
 - **Capability-aware model pickers.** `/remote-models` now returns a `caps` list (`t2i` / `i2i` / `t2v` / `i2v` / `v2v`) derived from the provider's `input_modalities` / `output_modalities` (falling back to model-name heuristics when the API has no modality metadata). The workbench image/video model fields and the settings page turn into dropdowns that list only the models supporting the active mode; when the list cannot be fetched the field stays a text input.
@@ -15,26 +15,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - **Library keyboard shortcuts.** `/` focuses search, `Esc` clears search / selection (inside the search box it clears and blurs first), `Ctrl/⌘+A` selects all current results, `Delete` moves the selection to the recycle bin after confirmation. Shortcuts are ignored while typing in inputs or while a modal / lightbox is open.
 - **Request timeouts and streaming download caps.** Image requests (180s), image downloads (60s), video creation (60s), video polling / cancel (30s) and video downloads (300s) now abort with a readable Chinese error instead of hanging. Video downloads enforce the 500 MB limit while streaming and reject oversized `content-length` responses before reading the body.
 - **Offline coverage for the new behavior.** Engine timeout / size-cap tests, store corruption-backup and write-rollback tests, task state-machine tests (including a slow provider poll that must not block `GET /tasks`), HTTP auth / config / upload / image-path tests, and workbench client tests for search, selection, bulk actions and shortcuts.
-
-### Changed
-- **All non-preview routes now check the DSH browser session.** This includes the `GET` routes for config, assets, tasks, cost, recycle bin and remote models, not only mutations. Only the three read-only preview routes (`image`, `media`, `upload-file`) remain unauthenticated by design.
-- **`GET /config` and the config save response never echo the stored API key.** They return `hasApiKey` instead; an empty key field keeps the existing key and only `clearApiKey: true` removes it. `test` falls back to the saved config when no full config is posted.
-- **`GET /image?path=` is restricted to an allow-list.** It only serves image files inside the plugin image directory or files already registered in the asset library, instead of any absolute `.png/.jpg/.jpeg/.webp` path. Responses also carry `x-content-type-options: nosniff`.
-- **Uploads are validated by content, not just filename.** The reference kind is sniffed from the file header; a declared-kind mismatch or unrecognised bytes are rejected with a clear message. Limits are 15 MB for images, 16 MB for video, 8 MB for audio (the old single 200 MB upload limit is gone); inline reference bodies on `generate` are capped at 30 MB.
-- **Recycle-bin emptying deletes files before records and keeps failures.** A locked / undeletable file leaves its asset record in the recycle bin and returns `409` with the failed ids, instead of removing the record and orphaning the bytes. Assets sharing a file with a live record are not deleted.
-- **Video task polling is single-flight, non-blocking and terminal-state safe.** Concurrent refresh requests for the same task share one provider call; active tasks are filtered before the 30-task slice and refreshed concurrently; `GET /tasks` returns the stored list immediately and refreshes in the background instead of awaiting up to 12 provider calls; compare-and-set guards prevent a late poll or a late cancel response from overwriting a finished / cancelled / deleted task, and a download that finishes after cancellation or deletion rolls back its file, asset record and usage entry.
-- **README (Chinese and English) and test counts updated** for search / bulk actions / shortcuts, the new security and data-integrity behavior, and the offline suite.
-
-### Fixed
-- **Corrupt JSON no longer wipes data.** `assets.json`, `tasks.json` and `config.json` are no longer silently replaced by defaults when unreadable or malformed. Stores copy the damaged file to `*.corrupt-<timestamp>` and throw a readable error; config reports the damage and can be re-saved from settings. Missing files still start empty.
-- **Failed store writes roll back in-memory state.** Asset / task persistence errors now reset the loaded state and propagate instead of being swallowed, so the next read reloads what is actually on disk instead of serving unsaved changes.
-- **`removeFile` distinguishes "already gone" from other failures.** `ENOENT` still counts as removed; permission or lock errors return `false` so callers keep the record for a retry.
-- The asset detail modal clipped the prompt to one line because the flex container shrank it; `.dmg-detail-prompt` / `.dmg-detail-media` no longer shrink.
-- Cancelling a task whose upstream has no DELETE endpoint (ModelGo `400 endpoint not supported by provider`) used to fail with a raw HTTP error every time. The task is now flagged `cancelUnsupported`, the response explains 该模型不支持取消任务…, and the workbench hides 取消 and shows 该模型不支持取消 for it.
-
-## [0.2.0] - 2026-12-19
-
-### Added
 - **Image-to-image.** `generate_image` accepts `referenceImages` (1–8 local paths, asset ids or http(s) URLs) and sends them as the Seedream `image` field; a single reference, multi-reference, and the `image` array payload shape are supported.
 - **Video generation.** New `generate_video` tool (text-to-video, image-to-video with first / last frame and reference images, video-to-video with reference video / audio) over the ModelGo generic content-generation task protocol: submit, poll, download to disk, cancel.
 - **Media workbench** (sidebar page, `sidebar.panellist` + `main` slots): image tab (t2i / i2i), video tab (t2v / i2v / v2v with a task queue, progress and cancel), library tab.
@@ -47,15 +27,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - **New routes**: `/assets`, `/assets/delete`, `/assets/reveal`, `/assets/move`, `/assets/archive`, `/folders`, `/media` (Range streaming), `/upload`, `/upload-file`, `/generate`, `/tasks`, `/tasks/cancel`, `/remote-models`.
 - **Engine module** `engine.js` (request builders / response parsers for images and video) and **store module** `store.js` (assets / tasks JSON stores), with `test/engine.test.mjs` and `test/workbench-api.test.mjs`.
 
-### Fixed
-- The image lightbox and the asset picker are now rendered outside the scrolling workbench container as viewport-fixed overlays (the container's `backdrop-filter` used to become their containing block, so a preview opened from a scrolled position stayed on the first screen) and the workbench scroll is locked while an overlay is open; wheel events no longer scroll the page behind the preview.
-
 ### Changed
+- **All non-preview routes now check the DSH browser session.** This includes the `GET` routes for config, assets, tasks, cost, recycle bin and remote models, not only mutations. Only the three read-only preview routes (`image`, `media`, `upload-file`) remain unauthenticated by design.
+- **`GET /config` and the config save response never echo the stored API key.** They return `hasApiKey` instead; an empty key field keeps the existing key and only `clearApiKey: true` removes it. `test` falls back to the saved config when no full config is posted.
+- **`GET /image?path=` is restricted to an allow-list.** It only serves image files inside the plugin image directory or files already registered in the asset library, instead of any absolute `.png/.jpg/.jpeg/.webp` path. Responses also carry `x-content-type-options: nosniff`.
+- **Uploads are validated by content, not just filename.** The reference kind is sniffed from the file header; a declared-kind mismatch or unrecognised bytes are rejected with a clear message. Limits are 15 MB for images, 16 MB for video, 8 MB for audio (the old single 200 MB upload limit is gone); inline reference bodies on `generate` are capped at 30 MB.
+- **Recycle-bin emptying deletes files before records and keeps failures.** A locked / undeletable file leaves its asset record in the recycle bin and returns `409` with the failed ids, instead of removing the record and orphaning the bytes. Assets sharing a file with a live record are not deleted.
+- **Video task polling is single-flight, non-blocking and terminal-state safe.** Concurrent refresh requests for the same task share one provider call; active tasks are filtered before the 30-task slice and refreshed concurrently; `GET /tasks` returns the stored list immediately and refreshes in the background instead of awaiting up to 12 provider calls; compare-and-set guards prevent a late poll or a late cancel response from overwriting a finished / cancelled / deleted task, and a download that finishes after cancellation or deletion rolls back its file, asset record and usage entry.
+- **README (Chinese and English) and test counts updated** for search / bulk actions / shortcuts, the new security and data-integrity behavior, and the offline suite.
 - `generate_image` now also returns `assetId` and `mode` (`t2i` / `i2i`), registers generated images into the asset library, and its description mentions reference images.
 - The per-session guard covers both `generate_image` and `generate_video`; its message is now 「生图/视频」开关未打开…; the composer pill and settings labels read 生图/视频.
 - Video tasks run in the background: the host polls queued / running tasks every 5 s and downloads the result; the workbench lists and cancels tasks.
 - README rewritten for the 0.2.0 surface (bilingual).
 - Test suite grown from 4 to 27 offline tests (`npm test`).
+
+### Fixed
+- **Corrupt JSON no longer wipes data.** `assets.json`, `tasks.json` and `config.json` are no longer silently replaced by defaults when unreadable or malformed. Stores copy the damaged file to `*.corrupt-<timestamp>` and throw a readable error; config reports the damage and can be re-saved from settings. Missing files still start empty.
+- **Failed store writes roll back in-memory state.** Asset / task persistence errors now reset the loaded state and propagate instead of being swallowed, so the next read reloads what is actually on disk instead of serving unsaved changes.
+- **`removeFile` distinguishes "already gone" from other failures.** `ENOENT` still counts as removed; permission or lock errors return `false` so callers keep the record for a retry.
+- The asset detail modal clipped the prompt to one line because the flex container shrank it; `.dmg-detail-prompt` / `.dmg-detail-media` no longer shrink.
+- Cancelling a task whose upstream has no DELETE endpoint (ModelGo `400 endpoint not supported by provider`) used to fail with a raw HTTP error every time. The task is now flagged `cancelUnsupported`, the response explains 该模型不支持取消任务…, and the workbench hides 取消 and shows 该模型不支持取消 for it.
+- The image lightbox and the asset picker are now rendered outside the scrolling workbench container as viewport-fixed overlays (the container's `backdrop-filter` used to become their containing block, so a preview opened from a scrolled position stayed on the first screen) and the workbench scroll is locked while an overlay is open; wheel events no longer scroll the page behind the preview.
 
 ## [0.1.1] - 2026-12-14
 
